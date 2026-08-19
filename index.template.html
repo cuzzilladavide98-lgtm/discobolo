@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover serve alle safe area; niente user-scalable=no: bloccare
+     lo zoom su una app che si usa sudati e stanchi e' un danno di accessibilita' -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DISCOBOLO — Human Performance System</title>
+<meta name="description" content="Sistema personale di allenamento e software locale. Rotazione a sette slot, specializzazione polpacci e presa. Nessun dato lascia il dispositivo.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2ede1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+
+<!-- QUESTO FILE BASTA DA SOLO.
+     CSS e JavaScript sono qui dentro. Manifest, icone e service worker sono
+     file separati ma FACOLTATIVI: servono per installare l'app sulla schermata
+     Home e per l'uso offline, non per farla funzionare.
+     Tutti i percorsi sono RELATIVI, per funzionare anche sotto
+     https://utente.github.io/discobolo/ -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-64.png" sizes="64x64" type="image/png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<!-- Legacy iOS: ridondante rispetto al manifest sulle versioni recenti,
+     innocuo, e utile sulle piu' vecchie. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DISCOBOLO">
+<meta name="format-detection" content="telephone=no">
+
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+
+<!-- Non un href="#view": cambierebbe location.hash e il router riporterebbe
+     l'utente alla home invece di spostare il fuoco. -->
+<button class="skip-link" type="button" onclick="document.getElementById('view').focus()">Vai al contenuto</button>
+
+<header class="top">
+  <div class="row">
+    <h1>Discobolo</h1>
+    <span class="sub" id="headsub"></span>
+  </div>
+</header>
+
+<main class="wrap" id="view" tabindex="-1">
+  <noscript>
+    <div class="note note-warn" style="margin-top:16px">
+      DISCOBOLO ha bisogno di JavaScript: tutto il programma, la progressione e i
+      dati vivono nel browser, non su un server.
+    </div>
+  </noscript>
+  <div class="card" id="boot-msg" style="margin-top:16px">
+    <div class="label">Avvio</div>
+    <div class="hint" style="margin-top:6px">Apertura del database locale…</div>
+  </div>
+</main>
+
+<nav class="tabs" aria-label="Sezioni principali">
+  <a href="#/"          ><span class="ic" aria-hidden="true">◎</span>Oggi</a>
+  <a href="#/polpacci"  ><span class="ic" aria-hidden="true">▲</span>Polpacci</a>
+  <a href="#/presa"     ><span class="ic" aria-hidden="true">◈</span>Presa</a>
+  <a href="#/misure"    ><span class="ic" aria-hidden="true">≡</span>Misure</a>
+  <a href="#/discobolo" ><span class="ic" aria-hidden="true">◍</span>Atleta</a>
+  <a href="#/dati"      ><span class="ic" aria-hidden="true">⤓</span>Dati</a>
+</nav>
+
+<script>
+/* Rete di sicurezza: se il codice qui sotto va in errore, l'utente non deve
+   restare davanti a una schermata muta come e' successo la prima volta.
+   Deve leggere cosa e' andato storto e cosa puo' farci. */
+(function () {
+  var mostrato = false;
+  function guasto(dettaglio) {
+    if (mostrato) return;
+    mostrato = true;
+    var v = document.getElementById('view');
+    if (!v) return;
+    v.innerHTML = '';
+    var d = document.createElement('div');
+    d.className = 'note note-warn';
+    d.style.marginTop = '16px';
+    var t = document.createElement('div');
+    t.className = 'strong';
+    t.textContent = "L'app non è riuscita a partire";
+    var p = document.createElement('div');
+    p.style.marginTop = '6px';
+    p.textContent = 'Prova a chiudere e riaprire. Se succede ancora, apri la scheda '
+      + 'Dati da un altro dispositivo e ripristina il backup JSON: i tuoi allenamenti '
+      + 'non sono stati toccati.';
+    var c = document.createElement('div');
+    c.className = 'tiny';
+    c.style.marginTop = '10px';
+    c.style.wordBreak = 'break-word';
+    c.textContent = 'Dettaglio tecnico: ' + dettaglio;
+    d.appendChild(t); d.appendChild(p); d.appendChild(c);
+    v.appendChild(d);
+  }
+  window.addEventListener('error', function (e) {
+    guasto((e && e.message ? e.message : 'errore sconosciuto')
+      + (e && e.lineno ? ' (riga ' + e.lineno + ')' : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    guasto(r && r.message ? r.message : String(r));
+  });
+  window.__discoboloGuasto = guasto;
+})();
+</script>
+
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

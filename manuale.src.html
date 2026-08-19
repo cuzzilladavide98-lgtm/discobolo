@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>DISCOBOLO — Manuale</title>
+<!--
+  Sorgente di DISCOBOLO-MANUALE.pdf.
+  Rigenerare con:  node tests/build-manual.mjs
+  Formato tascabile 108 x 170 mm, leggibile su iPhone SE 2022 senza zoom.
+  Nessun font esterno, nessuna risorsa remota: solo lo stack di sistema e
+  l'icona della repository.
+-->
+<style>
+  @page { margin: 0; }
+  :root { --ink:#1f1c17; --ink2:#4a443a; --ink3:#5b5446; --sang:#9a3218;
+          --paper:#f7f3e9; --rule:#cfc5ae; --band:#ece5d4; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink);
+         font:10pt/1.45 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif; }
+  h1,h2,h3 { font-family: ui-serif,"Iowan Old Style",Georgia,serif; font-weight:600; margin:0; }
+  h1 { font-size:19pt; letter-spacing:2pt; text-transform:uppercase; }
+  h2 { font-size:14pt; margin:0 0 4mm; padding-bottom:1.5mm; border-bottom:1.2pt solid var(--sang);
+       break-after:avoid; page-break-after:avoid; }
+  h3 { font-size:11pt; margin:5mm 0 1.5mm; color:var(--sang);
+       break-after:avoid; page-break-after:avoid; }
+  p { margin:0 0 2.6mm; }
+  ul,ol { margin:0 0 3mm; padding-left:5mm; }
+  li { margin:0 0 1.4mm; }
+  strong { font-weight:650; }
+  em { font-style:italic; color:var(--ink2); }
+  section { break-inside:auto; }
+  section.cover-page { break-after:page; page-break-after:always; }
+  h2.nuova { break-before:page; page-break-before:always; }
+  .kicker { font-size:7.5pt; letter-spacing:1.4pt; text-transform:uppercase;
+            color:var(--ink3); font-weight:700; margin-bottom:1.5mm; }
+  .lead { font-size:10.5pt; color:var(--ink2); }
+  table { width:100%; border-collapse:collapse; font-size:8.6pt; margin:0 0 3mm; }
+  th,td { text-align:left; padding:1.4mm 1.6mm; border-bottom:.5pt solid var(--rule);
+          vertical-align:top; }
+  th { font-size:7.5pt; text-transform:uppercase; letter-spacing:.7pt; color:var(--ink3);
+       border-bottom:1pt solid var(--ink3); }
+  td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .box { background:var(--band); border-left:2.5pt solid var(--sang);
+         padding:2.6mm 3mm; margin:0 0 3.5mm; font-size:9pt; break-inside:avoid; }
+  .box .t { font-weight:700; margin-bottom:1mm; }
+  .quiet { background:var(--paper); border-left-color:var(--ink3); }
+  .slot { border:.6pt solid var(--rule); border-radius:2mm; padding:2.6mm 3mm;
+          margin:0 0 3mm; break-inside:avoid; }
+  .slot .h { display:flex; align-items:baseline; gap:2mm; margin-bottom:1.5mm; }
+  .slot .num { font-family:ui-serif,Georgia,serif; font-size:15pt; color:var(--sang); font-weight:700; }
+  .slot .nm { font-weight:700; font-size:10.5pt; }
+  .slot .mi { margin-left:auto; font-size:7.5pt; color:var(--ink3);
+              text-transform:uppercase; letter-spacing:.6pt; }
+  .slot table { margin:0; font-size:8.4pt; }
+  .tag { display:inline-block; border:.6pt solid var(--sang); color:var(--sang);
+         border-radius:6pt; padding:0 1.2mm; font-size:6.6pt; font-weight:700;
+         letter-spacing:.5pt; vertical-align:1pt; }
+  .cover { height:149mm; display:flex; flex-direction:column; justify-content:center; }
+  .cover .mark { width:26mm; height:26mm; margin-bottom:7mm; border-radius:5mm; }
+  .toc td { border:0; padding:.9mm 0; font-size:9pt; }
+  hr { border:0; border-top:.5pt solid var(--rule); margin:4mm 0; }
+  .foot { font-size:8pt; color:var(--ink3); font-style:italic; }
+</style></head>
+<body>
+
+<!-- ================= COPERTINA ================= -->
+<section class="cover-page">
+  <div class="cover">
+    <img class="mark" src="../icons/icon-512.png" alt="">
+    <h1>Discobolo</h1>
+    <p class="lead" style="margin-top:3mm;font-size:11.5pt">Human Performance System</p>
+    <hr>
+    <p class="lead">Un blocco di specializzazione su <strong>polpacci</strong> e
+    <strong>presa</strong>, costruito sui tuoi dati reali di dodici mesi, e
+    l'applicazione che lo rende praticabile.</p>
+    <p class="kicker" style="margin-top:8mm">Versione 1.1.0 · agosto 2026 · per Davide</p>
+  </div>
+</section>
+
+<!-- ================= INDICE + FILOSOFIA ================= -->
+<section>
+  <h2>Indice</h2>
+  <table class="toc">
+    <tr><td>1 · Il principio</td></tr>
+    <tr><td>2 · Perché questo blocco</td></tr>
+    <tr><td>3 · La rotazione</td></tr>
+    <tr><td>4 · I sette slot</td></tr>
+    <tr><td>5 · Come progredisce ogni esercizio</td></tr>
+    <tr><td>6 · Quando non progredire</td></tr>
+    <tr><td>7 · Esecuzione: le sei cose che contano</td></tr>
+    <tr><td>8 · Misurarsi</td></tr>
+    <tr><td>9 · Usare l'app</td></tr>
+    <tr><td>10 · Installarla su iPhone</td></tr>
+    <tr><td>11 · Backup</td></tr>
+    <tr><td>12 · Quando cambiare</td></tr>
+  </table>
+
+  <h2 style="margin-top:8mm">1 · Il principio</h2>
+  <p>L'obiettivo non è l'aspetto del Discobolo. È la <strong>capacità</strong> del
+  Discobolo: forza, mobilità, coordinazione, tendini che reggono, piedi e
+  caviglie che funzionano, un motore aerobico decente, una presa che non molla.</p>
+  <p class="lead" style="font-style:italic">Non avere l'aspetto di un atleta.
+  Diventare un atleta, e lasciare che l'aspetto ne sia la conseguenza.</p>
+  <div class="box">
+    <div class="t">Supercomposizione</div>
+    Non è un termine fisiologico riconosciuto: è la filosofia di questo progetto.
+    Significa cercare adattamenti che possano convivere — forza, muscolo,
+    mobilità, resistenza, tendini, presa — invece di massimizzarne uno
+    distruggendo gli altri.
+  </div>
+</section>
+
+<!-- ================= PERCHÉ + ROTAZIONE ================= -->
+<section>
+  <h2>2 · Perché questo blocco</h2>
+  <p>Dodici mesi di dati, 115 sessioni, dicono due cose chiare.</p>
+
+  <h3>Quello che funziona</h3>
+  <p>Catena posteriore in progressione continua (RDL da 76 a 96 kg × 8 fra marzo
+  e luglio). Spinta in crescita costante (dip da +20 a +24 kg). Base aerobica
+  presente. Resistenza di presa allenata in 28 sessioni di carry.</p>
+
+  <h3>Quello che non c'è</h3>
+  <table>
+    <tr><th>Distretto</th><th>Realtà nei dati</th></tr>
+    <tr><td><strong>Polpaccio</strong></td>
+        <td><strong>3 esposizioni dirette in 12 mesi.</strong> 21 giu, 14 lug, 31 lug 2026,
+        sempre 5 kg. Circa 0,06 serie dirette a settimana.</td></tr>
+    <tr><td><strong>Presa pesante</strong></td>
+        <td>Il Farmer's Walk è passato da 74 kg (dic 2025) a 20 kg × 500 m. Sono due
+        allenamenti diversi: il secondo è resistenza, non forza di sostegno.</td></tr>
+    <tr><td><strong>Dead Hang</strong></td><td>Ultimo dato 56 s, dicembre 2025. Poi più niente.</td></tr>
+    <tr><td><strong>Polso</strong></td><td>Braccio di ferro fermo a febbraio 2026.</td></tr>
+    <tr><td><strong>Pizzico</strong></td><td>Mai allenato. Zero esposizioni.</td></tr>
+  </table>
+
+  <div class="box">
+    <div class="t">La distinzione che cambia tutto</div>
+    Camminata, corsa, slitta, affondi e frog jump <em>caricano</em> il polpaccio.
+    Ma esposizione non è dose ipertrofica diretta. Confondere le due è il motivo
+    per cui un polpaccio può restare fermo per anni in una persona che si allena
+    molto.
+  </div>
+
+  <h2 style="margin-top:7mm">3 · La rotazione</h2>
+  <p>Sette slot in sequenza. Si avanza di <strong>uno per sessione fatta</strong>,
+  mai per giorno passato.</p>
+  <p style="text-align:center;font-family:ui-serif,Georgia,serif;font-size:11pt;color:var(--sang);margin:4mm 0">
+    01 → 02 → 03 → 04 → 05 → 06 → 07 → 01 → …</p>
+  <p>Ti alleni martedì e poi salti fino a sabato? Sabato fai lo slot successivo.
+  Non c'è un lunedì da recuperare, non sei indietro di niente.</p>
+  <p>È la scelta che tiene in piedi il programma nei mesi come aprile 2026, quando
+  hai registrato una sessione in tutto.</p>
+  <p class="foot">A 3 sessioni a settimana un giro dura circa 16 giorni: ogni slot
+  torna ogni due settimane e mezza, e ogni distretto specializzato riceve tre
+  esposizioni per giro.</p>
+</section>
+
+<!-- ================= SLOT 01-03 ================= -->
+<section>
+  <h2 class="nuova">4 · I sette slot</h2>
+
+  <div class="slot">
+    <div class="h"><span class="num">01</span><span class="nm">Reset Posturale</span>
+      <span class="mi">≈ 25 min · recupero</span></div>
+    <table>
+      <tr><td>90/90 Breathing</td><td class="n">100 s</td></tr>
+      <tr><td>Dead Bug</td><td class="n">2 × 30</td></tr>
+      <tr><td>Ponte glutei</td><td class="n">2 × 19</td></tr>
+      <tr><td>Stretch flessori anca</td><td class="n">30 s / lato</td></tr>
+      <tr><td>Equilibrio monopodalico</td><td class="n">45 s / lato</td></tr>
+      <tr><td><span class="tag">PRESA</span> Pinch Hold, dischi lisci</td><td class="n">3 × 20 s / mano</td></tr>
+    </table>
+    <p class="foot" style="margin:2mm 0 0">Sessione a costo basso. Il pizzico entra
+    qui perché non costa nulla di sistemico.</p>
+  </div>
+
+  <div class="slot">
+    <div class="h"><span class="num">02</span><span class="nm">Upper Bestia</span>
+      <span class="mi">≈ 44 min · forza</span></div>
+    <table>
+      <tr><td>Riscaldamento parte alta</td><td class="n">5 min</td></tr>
+      <tr><td>Dip zavorrati</td><td class="n">3 × 4–6 @ +24 kg</td></tr>
+      <tr><td>Trazione supina, ROM pieno</td><td class="n">3 × 6–10</td></tr>
+      <tr><td><span class="tag">PRESA</span> Dead Hang</td><td class="n">3 × 40 s</td></tr>
+      <tr><td><span class="tag">POLPACCI</span> Calf seduto con bilanciere</td><td class="n">3 × 12–20 @ 20 kg</td></tr>
+      <tr><td>Rotazione esterna <em>(extra)</em></td><td class="n">2 × 10–15 @ 5 kg</td></tr>
+    </table>
+    <p class="foot" style="margin:2mm 0 0">Il soleo sta qui perché non interferisce
+    con la parte alta e tiene corti gli slot inferiori.</p>
+  </div>
+
+  <div class="slot">
+    <div class="h"><span class="num">03</span><span class="nm">Zona 2</span>
+      <span class="mi">≈ 39 min · aerobico</span></div>
+    <table>
+      <tr><td>Camminata</td><td class="n">5 min</td></tr>
+      <tr><td>Corsa facile, conversazionale</td><td class="n">20–30 min</td></tr>
+      <tr><td><span class="tag">PRESA</span> Farmer's Walk lungo</td><td class="n">20 kg × 500 m</td></tr>
+    </table>
+    <p class="foot" style="margin:2mm 0 0">Nessun polpaccio: la corsa carica già
+    l'Achille, e sommare i due mentre alziamo il volume è la ricetta per una
+    tendinopatia.</p>
+  </div>
+</section>
+
+<!-- ================= SLOT 04-06 ================= -->
+<section>
+  <div class="slot">
+    <div class="h"><span class="num">04</span><span class="nm">Lower Forza Articolare</span>
+      <span class="mi">≈ 32 min · carico</span></div>
+    <table>
+      <tr><td>Stacco Rumeno con bilanciere</td><td class="n">3 × 6–10 @ 96 kg</td></tr>
+      <tr><td>Split Squat con manubri</td><td class="n">3 × 8–12 @ 16 kg</td></tr>
+      <tr><td><span class="tag">POLPACCI</span> Calf monopodalico su rialzo</td><td class="n">3 × 8–12 @ +5 kg</td></tr>
+      <tr><td>Reverse Nordic <em>(extra)</em></td><td class="n">2 × 6</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <div class="t">L'esercizio più importante del blocco</div>
+    Il calf raise dello slot 04. Monopodalico, su rialzo, ginocchio bloccato in
+    estensione, <strong>3 s di discesa, 2 s di pausa in basso</strong>, 1 s di
+    risalita. Se in questa sessione devi sacrificare qualcosa, non sacrificare
+    questo.
+  </div>
+
+  <div class="slot">
+    <div class="h"><span class="num">05</span><span class="nm">Recupero Attivo</span>
+      <span class="mi">≈ 39 min · recupero</span></div>
+    <table>
+      <tr><td>Cyclette facile</td><td class="n">15 min</td></tr>
+      <tr><td>Plank laterale</td><td class="n">2 × 40 s / lato</td></tr>
+      <tr><td>Piegamenti declinati</td><td class="n">2 × 10</td></tr>
+      <tr><td><span class="tag">PRESA</span> Braccio di ferro</td><td class="n">3 × 8–15 @ 25 kg / lato</td></tr>
+      <tr><td><span class="tag">PRESA</span> Estensori polso + supinazione</td><td class="n">2 × 12–20 @ 2 kg / lato</td></tr>
+    </table>
+    <p class="foot" style="margin:2mm 0 0">Se sudi come in un allenamento, hai
+    sbagliato slot.</p>
+  </div>
+
+  <div class="slot">
+    <div class="h"><span class="num">06</span><span class="nm">Sled Motore</span>
+      <span class="mi">≈ 27 min · motore</span></div>
+    <table>
+      <tr><td>Slitta indietro + spinta</td><td class="n">10–14 viaggi @ 30 kg</td></tr>
+      <tr><td>Tibialis Raise</td><td class="n">2 × 18–30</td></tr>
+      <tr><td><span class="tag">POLPACCI</span> Calf metabolico, corpo libero</td><td class="n">2 × 15–25</td></tr>
+      <tr><td><span class="tag">POLPACCI</span> Isometrie Achille</td><td class="n">3 × (4 × 3 s) / lato</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================= SLOT 07 + DOSE + TAGLI ================= -->
+<section>
+  <div class="slot">
+    <div class="h"><span class="num">07</span><span class="nm">Kettlebell Coordinazione</span>
+      <span class="mi">≈ 28 min · coordinazione</span></div>
+    <table>
+      <tr><td>Kettlebell Swing</td><td class="n">3 × 20–30 @ 20 kg</td></tr>
+      <tr><td>Goblet Squat</td><td class="n">3 × 15–25 @ 20 kg</td></tr>
+      <tr><td><span class="tag">PRESA</span> Farmer's Walk pesante</td><td class="n">3 × 40–60 m @ 44 kg</td></tr>
+    </table>
+    <p class="foot" style="margin:2mm 0 0">La serie del carry finisce quando cede la
+    presa, non quando finisce il corridoio.</p>
+  </div>
+
+  <h3>Dose per giro di rotazione</h3>
+  <table>
+    <tr><th></th><th class="n">Slot</th><th class="n">Serie dirette</th><th class="n">Tempo</th></tr>
+    <tr><td><strong>Polpacci</strong></td><td class="n">3 su 7</td><td class="n">8–11</td><td class="n">≈ 22 min</td></tr>
+    <tr><td><strong>Presa</strong></td><td class="n">5 su 7</td><td class="n">15</td><td class="n">≈ 25 min</td></tr>
+  </table>
+  <p class="foot">Le esposizioni di presa allenano sei qualità
+  <em>diverse</em>: sostegno alla sbarra, sostegno pesante, pizzico, polso e
+  pronazione, estensori e supinazione, resistenza. Trasferiscono poco l'una all'altra, per questo hanno slot separati.</p>
+
+  <h3>Cosa è stato tolto</h3>
+  <p>Squat pesante, stacco pesante, nordic curl, affondi con bilanciere, esercizi
+  con l'expander, pullover, croci, curl, alzate laterali, frog jump.</p>
+  <p>Non per capriccio: erano ridondanti o costavano più recupero di quanto
+  rendessero. Il tempo liberato è esattamente quello che finanzia polpacci e
+  presa. <strong>Un blocco di specializzazione che somma e basta non è una
+  specializzazione.</strong></p>
+</section>
+
+<!-- ================= PROGRESSIONE + GUARDRAIL ================= -->
+<section>
+  <h2>5 · Come progredisce ogni esercizio</h2>
+  <p>Progredire non vuol dire aggiungere peso.</p>
+  <table>
+    <tr><th>Tipo</th><th>Regola</th></tr>
+    <tr><td><strong>Doppia progressione</strong><br><span class="foot">calf, RDL, dip, trazione, split squat, braccio di ferro</span></td>
+        <td>+1 ripetizione fino al tetto della forbice. Raggiunto il tetto: +1 incremento di carico e ritorno al minimo.</td></tr>
+    <tr><td><strong>Ripetizioni</strong><br><span class="foot">calf metabolico, tibiali, swing, goblet</span></td>
+        <td>+N ripetizioni fino al tetto. Al tetto si passa alla variante più dura.</td></tr>
+    <tr><td><strong>Tempo</strong><br><span class="foot">hang, pinch, plank, corsa, cyclette</span></td>
+        <td>+5 s (o +2 min per l'aerobico). Al tetto: +carico e ritorno al minimo.</td></tr>
+    <tr><td><strong>Distanza</strong><br><span class="foot">i due Farmer's Walk</span></td>
+        <td>+10 o +50 m. Al tetto: +carico e ritorno al minimo.</td></tr>
+    <tr><td><strong>Carico su isometria</strong><br><span class="foot">isometrie Achille</span></td>
+        <td>La durata resta fissa. Sale solo il carico, e solo se le tenute erano pulite.</td></tr>
+  </table>
+  <p>L'app calcola tutto da sola e ti precompila i campi. Tu confermi o correggi.</p>
+
+  <h2 style="margin-top:6mm">6 · Quando non progredire</h2>
+  <table>
+    <tr><th>Situazione</th><th>Cosa fa l'app</th></tr>
+    <tr><td>Segni <strong>“scarico”</strong> al check-in</td><td>Ripete l'ultima prestazione identica e toglie gli esercizi extra</td></tr>
+    <tr><td>Segnali <strong>fastidio</strong> in una zona</td><td>−10 % di carico sugli esercizi che la caricano, nessuna progressione</td></tr>
+    <tr><td>Stessa zona <strong>due volte di seguito</strong></td><td>−20 % e passaggio alla variante di scarico</td></tr>
+    <tr><td><strong>Tre esposizioni ferme</strong></td><td>Scarico del 10 % e ricostruzione</td></tr>
+    <tr><td><strong>RIR 0–1, bersaglio mancato</strong></td><td>Si ripete invece di aggiungere</td></tr>
+    <tr><td><strong>RIR 4+, bersaglio centrato</strong></td><td>Una ripetizione in più</td></tr>
+  </table>
+  <p>Inoltre: le prime tre esposizioni di ogni esercizio di polpaccio hanno una
+  serie in meno (vieni da zero volume diretto), e negli esercizi unilaterali la
+  progressione segue sempre il <strong>lato più debole</strong>.</p>
+  <div class="box quiet">
+    Il check-in prima di ogni sessione è <strong>due tocchi</strong>: come stai, e
+    — solo se serve — quale zona fa male. Niente questionari.
+  </div>
+</section>
+
+<!-- ================= ESECUZIONE ================= -->
+<section>
+  <h2 class="nuova">7 · Esecuzione: le sei cose che contano</h2>
+
+  <h3>Calf su rialzo</h3>
+  <p>Rialzo di 5–10 cm (un disco spesso, un gradino, un libro solido). Il tallone
+  deve poter scendere <strong>sotto</strong> il livello dell'avampiede. Scendi
+  finché senti allungamento, non finché il tallone tocca qualcosa. Ginocchio
+  bloccato: se si flette, stai lavorando il soleo. La mano al muro serve per
+  l'equilibrio, non per scaricare peso.</p>
+
+  <h3>Calf seduto</h3>
+  <p>Bilanciere sulle cosce vicino al ginocchio, asciugamano sotto. Avampiedi su
+  un disco. Ginocchio a circa 90°. Le 20 ripetizioni non sono un errore: il soleo
+  è prevalentemente lento e risponde bene alle serie lunghe.</p>
+
+  <h3>Pinch</h3>
+  <p>Due dischi <strong>lisci</strong> accoppiati per mano, facce lisce
+  all'esterno. Solo pollice contro dita: se il disco appoggia sul palmo, non è
+  pinch. Registra il peso <strong>per mano</strong>.</p>
+
+  <h3>Dead Hang</h3>
+  <p><strong>Pollice chiuso</strong> attorno alla sbarra.</p>
+  <div class="box quiet">
+    Avevi notato che senza chiudere il pollice sentivi più l'avambraccio. È
+    plausibile — il carico si sposta tutto sulle dita — ma <strong>più bruciore
+    non è più adattamento</strong>, e togliere il pollice riduce il margine di
+    sicurezza sulla sbarra. Non ho trovato prove che quella tecnica faccia
+    crescere di più l'avambraccio. Carico e durata bastano per progredire.
+  </div>
+
+  <h3>Farmer pesante</h3>
+  <p>Il peso indicato è <strong>totale</strong>, somma dei due attrezzi. Senza
+  40–60 m di spazio: tenuta ferma 30–45 s, registra 0 m e scrivilo nella nota.</p>
+
+  <h3>Isometrie Achille</h3>
+  <p>Sali a metà o tre quarti di alzata e <strong>tieni</strong>, non pompare. Il
+  carico giusto è quello in cui la quarta tenuta è dura ma la caviglia non trema.
+  Registra i secondi totali: 4 × 3 s = 12.</p>
+</section>
+
+<!-- ================= MISURARSI ================= -->
+<section>
+  <h2 class="nuova">8 · Misurarsi</h2>
+  <p>Circa 12 minuti, ogni 18 sessioni o 45 giorni. L'app te lo ricorda.</p>
+
+  <div class="box">
+    <div class="t">Tre regole prima di iniziare</div>
+    1. Mai dopo un allenamento, nemmeno il giorno dopo uno pesante.<br>
+    2. Circonferenze al mattino, prima di mangiare e di allenarti.<br>
+    3. Se le condizioni sono strane (4 ore di sonno, giornata storta), scrivilo.
+  </div>
+
+  <table>
+    <tr><th>Test</th><th>Protocollo</th><th class="n">Storico</th></tr>
+    <tr><td><strong>Calf +5 kg</strong><br>max ripetizioni, per lato</td>
+        <td>Su rialzo, ROM completo, 2 s su / 2 s giù. Fermati alla prima ripetizione <em>accorciata</em>, non alla prima che brucia.</td>
+        <td class="n">20<br><span class="foot">31 lug 26</span></td></tr>
+    <tr><td><strong>Circonferenza polpaccio</strong></td>
+        <td>In piedi, peso su due piedi, punto più largo. <strong>Segnalo con una penna la prima volta</strong> e misura sempre lì.</td><td class="n">—</td></tr>
+    <tr><td><strong>Dead Hang</strong><br>durata massima</td>
+        <td>Corpo libero, pollice chiuso, corpo fermo. Fine quando le dita si aprono.</td>
+        <td class="n">56 s<br><span class="foot">18 dic 25</span></td></tr>
+    <tr><td><strong>Pinch Hold</strong><br>durata massima</td>
+        <td>Stesso peso a ogni retest: scrivi quale hai scelto.</td><td class="n">—</td></tr>
+    <tr><td><strong>Circonferenza avambraccio</strong></td>
+        <td>Braccio disteso e rilassato, ~5 cm sotto la piega del gomito. Segna il punto.</td><td class="n">—</td></tr>
+    <tr><td><strong>Peso</strong></td><td>Al mattino, dopo il bagno, stessa bilancia.</td><td class="n">—</td></tr>
+  </table>
+
+  <h3>Come leggere un retest</h3>
+  <table>
+    <tr><td>Prestazione ↑, circonferenza ferma</td><td>Normale nei primi due mesi: l'adattamento è in gran parte nervoso. <strong>Continua.</strong></td></tr>
+    <tr><td>Tutto fermo</td><td>Guarda prima le sessioni a settimana, poi il volume.</td></tr>
+    <tr><td>Prestazione ↓ con fastidi</td><td>Troppo, troppo in fretta. Segnala la zona e lascia lavorare i guardrail.</td></tr>
+    <tr><td>Prestazione ↓ senza fastidi</td><td>Quasi sempre recupero, non allenamento.</td></tr>
+  </table>
+  <p class="foot"><strong>Una variazione di circonferenza sotto 0,5 cm non è un
+  cambiamento: è rumore di misura.</strong> Guarda la tendenza su tre o quattro
+  misurazioni, mai due valori consecutivi. E il primo retest misura anche quanto
+  sei diventato bravo a fare il test: il secondo è il primo davvero informativo.</p>
+</section>
+
+<!-- ================= APP ================= -->
+<section>
+  <h2 class="nuova">9 · Usare l'app</h2>
+
+  <h3>Aprire</h3>
+  <p>La schermata <strong>Oggi</strong> risponde a una domanda sola: cosa faccio
+  adesso. Prossima sessione, esercizi, durata, priorità, un pulsante enorme.</p>
+
+  <h3>Allenarsi</h3>
+  <p>Un esercizio alla volta. Per ognuno: cosa fare oggi, il tempo di esecuzione,
+  cosa avevi fatto l'ultima volta. I campi sono <strong>già compilati</strong> col
+  target: se il numero è giusto, una serie si registra con <strong>un tocco</strong>.
+  Se è diverso, lo correggi e confermi.</p>
+  <p>Il tasto <strong>✓</strong> registra. Subito dopo diventa <strong>↺</strong> e
+  annulla, ma resta bloccato per un secondo: un doppio tocco involontario non
+  cancella niente.</p>
+  <p>Dopo ogni serie parte il timer di recupero. <strong>Salta</strong> lo chiude.</p>
+
+  <h3>Le due schermate di controllo</h3>
+  <p><strong>Polpacci</strong>: dose settimanale contro la finestra utile 6–12,
+  le cinque qualità separate, circonferenze e differenza destra/sinistra.</p>
+  <p><strong>Presa</strong>: cinque numeri veri, uno per qualità. Nessun punteggio
+  unico, nessun radar chart: sarebbero numeri inventati.</p>
+
+  <h3>Interrompere</h3>
+  <p><strong>Chiudi qui</strong> salva quello che hai fatto e fa avanzare la
+  rotazione. Se non hai registrato niente, la sessione viene scartata e la
+  rotazione resta ferma.</p>
+  <p>Se iOS chiude l'app a metà allenamento, alla riapertura trovi la sessione
+  già chiusa e le serie salvate.</p>
+
+  <div class="box quiet">
+    <div class="t">Cosa l'app non fa, di proposito</div>
+    Non ti dice di dormire di più. Non conta le proteine. Non ti manda notifiche.
+    Non ha badge, streak né punteggi. Non ti fa sentire in colpa se salti una
+    settimana: la rotazione non se ne accorge nemmeno.
+  </div>
+</section>
+
+<!-- ================= INSTALLAZIONE ================= -->
+<section>
+  <h2 class="nuova">10 · Installarla su iPhone</h2>
+
+  <h3>Dal computer (una volta sola)</h3>
+  <ol>
+    <li>Scompatta <strong>DISCOBOLO-PWA.zip</strong>.</li>
+    <li>Su github.com crea una repository <strong>pubblica</strong> chiamata
+        <strong>discobolo</strong>.</li>
+    <li>Clicca <em>uploading an existing file</em> e trascina
+        <strong>il contenuto</strong> della cartella — tutti i file e tutte le
+        cartelle. <strong>Non la cartella intera:</strong> <em>index.html</em>
+        deve finire nella radice.</li>
+    <li><em>Commit changes</em>.</li>
+    <li><strong>Settings → Pages → Deploy from a branch → main → / (root) → Save</strong>.</li>
+    <li>Aspetta 2–3 minuti. L'indirizzo è
+        <strong>https://TUONOME.github.io/discobolo/</strong> — con la barra finale.</li>
+  </ol>
+
+  <h3>Dall'iPhone</h3>
+  <ol>
+    <li>Apri quell'indirizzo con <strong>Safari</strong>. Chrome non può
+        installare web app: il pulsante non esiste.</li>
+    <li>Tocca <strong>Condividi</strong>, il quadrato con la freccia in alto.</li>
+    <li>Scorri e tocca <strong>Aggiungi a Home</strong>, poi <strong>Aggiungi</strong>.</li>
+    <li>Chiudi Safari e apri l'app <strong>dall'icona sulla Home</strong>.</li>
+    <li>Prova la modalità aereo: deve funzionare lo stesso.</li>
+  </ol>
+
+  <div class="box">
+    <div class="t">Apri sempre dall'icona</div>
+    Il sito in Safari e l'app sulla Home hanno <strong>due copie separate dei
+    dati</strong>. Quello che registri in una non compare nell'altra.
+  </div>
+
+  <h3>Se qualcosa non va</h3>
+  <table>
+    <tr><td>Pagina 404</td><td>Aspetta 5 minuti. Se resta, <em>index.html</em> non è nella radice: ricarica i file.</td></tr>
+    <tr><td>Non trovi “Aggiungi a Home”</td><td>Non sei in Safari.</td></tr>
+    <tr><td>“Il database non si apre”</td><td>Navigazione privata attiva, o l'app aperta in più schede.</td></tr>
+  </table>
+</section>
+
+<!-- ================= BACKUP + CHIUSURA ================= -->
+<section>
+  <h2>11 · Backup</h2>
+  <p>I tuoi dati stanno nel database locale di questo telefono. Nessun account,
+  nessun server, nessuna telemetria: dopo l'installazione l'app non parla con
+  nessuno.</p>
+  <p>Il rovescio della medaglia è che <strong>i backup li devi fare tu</strong>.</p>
+  <div class="box">
+    <div class="t">Una volta al mese</div>
+    Scheda <strong>Dati → Backup completo (JSON)</strong>. Salvalo su File, su
+    iCloud Drive, o mandatelo via mail. Quel file rimette tutto a posto da zero,
+    su qualunque telefono. L'app te lo ricorda se passano 30 giorni.
+  </div>
+  <p class="foot">Safari può liberare lo spazio di una web app rimasta inutilizzata
+  a lungo. È raro per un'app aperta tre volte a settimana, ma succede — e senza
+  backup non si torna indietro.</p>
+  <p>Nella stessa scheda trovi l'export CSV (per analizzare i dati altrove) e
+  l'import del vecchio storico HEVY, che <strong>aggiunge senza cancellare</strong>
+  e resta marcato come dato importato.</p>
+
+  <h2 style="margin-top:7mm">12 · Quando cambiare</h2>
+  <ul>
+    <li><strong>Dopo 12 settimane</strong> senza movimento su nessuna delle due
+        specializzazioni: il problema non è il programma. Guarda costanza,
+        esecuzione, sonno, proteine.</li>
+    <li><strong>Primo esercizio da tagliare</strong> se serve tempo: il calf
+        seduto. È quello con il razionale più debole.</li>
+    <li><strong>Primo da togliere</strong> se il gomito protesta: il braccio di
+        ferro.</li>
+    <li><strong>Se tutte le qualità di presa salgono insieme</strong>: erano meno
+        indipendenti del previsto. Tienine due e usa il tempo altrove.</li>
+    <li><strong>Se l'Achille dà fastidio per tre esposizioni di fila</strong>:
+        ferma il calf pesante dello slot 04 per un giro intero, tieni solo il
+        metabolico e le isometrie.</li>
+  </ul>
+
+  <hr>
+  <p class="foot">Il razionale di ogni scelta, con il grado di fiducia delle prove
+  che la sostengono, i limiti dichiarati e la bibliografia verificabile, è in
+  <strong>docs/SCIENTIFIC_BASIS.md</strong>. Se una prescrizione non è
+  giustificata lì, è un errore: va corretta o rimossa.</p>
+  <p style="margin-top:8mm;text-align:center;font-family:ui-serif,Georgia,serif;font-size:10.5pt;font-style:italic;color:var(--ink2)">
+    Il corpo è la conseguenza del processo,<br>non il suo obiettivo.</p>
+</section>
+
+</body></html>
