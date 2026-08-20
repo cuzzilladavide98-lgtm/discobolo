@@ -12,7 +12,7 @@ import * as db from './db.js';
 import { SCHEMA_VERSION } from './db.js';
 import { PROGRAM_VERSION, EXERCISES } from './program.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 /* --- EXPORT ---------------------------------------------------------------- */
 

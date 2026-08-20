@@ -36,7 +36,7 @@ await page.pdf({
   footerTemplate:
     '<div style="width:100%;font:7pt -apple-system,sans-serif;color:#5b5446;' +
     'padding:0 9mm;display:flex;justify-content:space-between">' +
-    '<span>DISCOBOLO v1.1.0</span><span class="pageNumber"></span></div>'
+    '<span>DISCOBOLO v1.2.0</span><span class="pageNumber"></span></div>'
 });
 await browser.close();
 console.log('Scritto ' + OUT);

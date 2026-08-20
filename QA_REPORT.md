@@ -1,6 +1,6 @@
 # DISCOBOLO — Rapporto di verifica
 
-Versione **1.1.0** · 19 agosto 2026
+Versione **1.2.0** · 20 agosto 2026
 
 Questo documento dice cosa è stato verificato davvero e cosa no.
 Se qualcosa non è stato provato, è scritto che non è stato provato.
@@ -27,17 +27,21 @@ affermazione su iOS in questo documento è classificata **SIMULATED** o
 
 | | Numero | Esito |
 |---|---|---|
-| Test del motore e delle analitiche (Node, nessuna dipendenza) | 79 | tutti passati |
-| Test di integrazione nel browser (Chromium) | 101 | tutti passati |
-| **Totale** | **180** | **tutti passati** |
+| Test del motore, delle analitiche e della personalizzazione (Node) | 120 | tutti passati |
+| Test di integrazione nel browser (Chromium) | 130 | tutti passati |
+| **Totale** | **250** | **tutti passati** |
 
 Riprodurli:
 
 ```bash
-node tests/engine.test.mjs      # 79, nessuna dipendenza
+node tests/engine.test.mjs      # 120, nessuna dipendenza
 npm install playwright
-node tests/browser.test.mjs     # 101, serve l'app sotto /discobolo/ a 375×667
+node tests/browser.test.mjs     # 130, serve l'app sotto /discobolo/ a 375×667
 ```
+
+Esecuzione del 20 agosto 2026, Chromium 1194 headless, viewport 375×667,
+app servita sotto `/discobolo/`: **120 passati / 0 falliti** e
+**130 passati / 0 falliti**.
 
 ---
 
@@ -207,6 +211,79 @@ davvero testo chiaro su fondo scuro.
 **Offline — TESTED su Chromium / SIMULATED per iOS**
 Con la rete spenta l'app parte dalla cache · **offline si registra una serie e
 il dato resta**.
+
+---
+
+## 2-bis. Personalizzazione dell'allenamento (1.2.0) — TESTED
+
+**39 test nuovi in tutto** (25 nel motore, 14 nel browser). Tutti passati.
+
+### Nel motore — `tests/engine.test.mjs`, Node puro
+
+| Cosa | Esito |
+|---|---|
+| Senza personalizzazioni il programma effettivo è identico a quello consigliato, slot per slot | passato |
+| Senza personalizzazioni `buildSession` dà gli stessi esercizi e la stessa durata di prima | passato |
+| `program.js` non viene mai mutato da una modifica (confronto byte a byte prima/dopo) | passato |
+| Cyclette a 20, 30, 40, 60 minuti | passato |
+| Cyclette a 60 minuti: la durata stimata della sessione sale davvero | passato |
+| Il bersaglio proposto è quello personalizzato, non il punto di partenza del programma | passato |
+| Un valore rimesso uguale all'originale smette di essere una modifica | passato |
+| RDL bilaterale → RDL a una gamba, nella stessa posizione dell'ordine | passato |
+| Sostituire due volte non crea una catena: la chiave resta l'esercizio originale | passato |
+| Rimettere l'originale cancella la personalizzazione | passato |
+| Il motore allena il sostituto e non il vecchio esercizio | passato |
+| L'avvertimento c'è, è una riga sola, e **non blocca** la scelta | passato |
+| Nessun filtro: tutte le 58 alternative restano scegliibili, solo ordinate | passato |
+| Braccio di ferro rimosso: sparisce dallo slot e la sessione si accorcia | passato |
+| Braccio di ferro sostituito con curl inverso | passato |
+| Uno slot svuotato del tutto non rompe la costruzione della sessione | passato |
+| Esercizio aggiunto: va in coda e viene allenato | passato |
+| Un esercizio tolto e rimesso torna al suo posto, non in fondo | passato |
+| Serie, forbice di ripetizioni e recupero cambiati insieme | passato |
+| Tenute e ripetizioni per le isometrie; metri per i trasporti | passato |
+| Valori assurdi (serie negative, forbice invertita, testo) rifiutati senza rompere niente | passato |
+| Ripristino di un solo slot; ripristino totale; gli altri slot non vengono toccati | passato |
+| **Rimuovere un esercizio non cancella le serie già registrate** | passato |
+| **Sostituire non rinomina il movimento nello storico** | passato |
+| Il nuovo esercizio parte dalla sua base, non eredita il carico del vecchio | passato |
+| Le schermate Polpacci e Presa seguono la sostituzione invece di dire «mai registrato» | passato |
+| Personalizzazioni assenti, manomesse o di una versione futura: si riparte dal consiglio | passato |
+| Le personalizzazioni sopravvivono a un giro completo di export e import | passato |
+
+### Nel browser — `tests/browser.test.mjs`, Chromium a 375×667
+
+| Cosa | Esito |
+|---|---|
+| Dalla home si arriva alla modifica in un tocco; tutti e sette gli slot sono raggiungibili | passato |
+| La cyclette si porta a 30 minuti **dall'interfaccia**, non dalla console | passato |
+| Il valore finisce davvero su IndexedDB, non solo a schermo | passato |
+| Chiudendo e riaprendo l'app resta 30 minuti | passato |
+| Aprendo l'app da zero in un'altra scheda resta 30 minuti | passato |
+| La sessione successiva propone davvero 30 minuti | passato |
+| RDL → RDL a una gamba dall'interfaccia; l'etichetta «sostituito» compare | passato |
+| La sostituzione sopravvive al riavvio e la home mostra il nuovo esercizio | passato |
+| Braccio di ferro rimosso dall'interfaccia; la rimozione sopravvive al riavvio | passato |
+| Nessuna conferma da firmare: compare «Annulla» | passato |
+| **Lo storico non è stato riscritto**: la serie del 1 luglio è ancora lì, con lo stesso id, carico e ripetizioni | passato |
+| Ripristino di un solo slot e ripristino totale; **il ripristino non tocca lo storico** | passato |
+| A 375×667 la schermata non straborda, nemmeno con i pannelli aperti; i tre pulsanti restano ≥ 44 px | passato |
+| Le personalizzazioni finiscono nel backup JSON | passato |
+| **Con il solo `index.html` raggiungibile (tutto il resto 404) la modifica funziona e viene salvata** | passato |
+
+L'ultima riga è la più importante: `alternatives.js` e `customization.js` sono
+compilati dentro `index.html`, non caricati a parte. Il test lo dimostra
+servendo di proposito 404 su qualunque altro file.
+
+### Difetto trovato scrivendo questi test, e corretto
+
+Portando la cyclette a 40 minuti, la **prima** seduta continuava a proporre 15
+minuti: senza storico, il motore partiva dal valore di riferimento scritto nel
+programma consigliato e ignorava la forbice appena impostata. Corretto in
+`computeTarget` limitando il bersaglio alla forbice prescritta — sempre al
+tetto, e al pavimento solo alla prima esposizione, per non rialzare un
+bersaglio che un guardrail aveva abbassato di proposito. Tre test coprono il
+caso.
 
 ---
 

@@ -444,3 +444,51 @@ dialog h2 { margin-top: 0; font-size: 21px; }
   .next-slot h2 { font-size: 23px; }
   .set-row .idx { width: 56px; }
 }
+
+/* --- modifica allenamento --------------------------------------------------
+   Tre pulsanti per esercizio devono stare su una riga sola a 375px, con
+   l'altezza minima del tocco. Sotto i 340px vanno a capo invece di uscire. */
+
+.toast { display: inline-flex; align-items: center; gap: 12px; }
+.toast-undo {
+  background: none; border: 0; padding: 4px 2px; min-height: 0;
+  color: var(--paper); font-size: 15px; font-weight: 700;
+  text-decoration: underline; flex: 0 0 auto;
+}
+
+.ex-edit .alt-head { align-items: baseline; }
+
+.edit-actions {
+  display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+}
+.edit-actions button {
+  flex: 1 1 0; min-width: 96px; min-height: var(--tap);
+  padding: 10px 6px; font-size: 15px; font-weight: 600;
+}
+
+.edit-panel {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule);
+}
+.edit-field { margin-bottom: 12px; }
+.edit-field .num { width: 100%; }
+.edit-pair {
+  display: flex; align-items: center; gap: 8px; margin-top: 6px;
+}
+.edit-pair .num { flex: 1 1 0; min-width: 0; }
+.edit-pair .tiny { flex: 0 0 auto; }
+
+.alt-row {
+  display: block; width: 100%; text-align: left;
+  padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule);
+  background: none; color: var(--ink); min-height: var(--tap);
+}
+.alt-row:last-of-type { border-bottom: 0; }
+.alt-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.alt-head .strong { font-size: 16px; }
+
+@media (max-width: 340px) {
+  .edit-actions button { flex: 1 1 100%; }
+}

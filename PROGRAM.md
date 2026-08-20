@@ -289,5 +289,43 @@ Protocolli in [`TESTING_PROTOCOL.md`](TESTING_PROTOCOL.md).
 
 ---
 
+## 12. Cambiarlo dall'app: la scienza guida, non blocca
+
+Da **Modifica allenamento** (in home, sotto «Inizia») ogni esercizio si può
+modificare nei parametri, sostituire o togliere, e se ne possono aggiungere.
+Questo capitolo resta il **consiglio**: descrive perché il programma è fatto
+così, non che cosa sei obbligato a fare.
+
+Due strati separati, di proposito:
+
+| | |
+|---|---|
+| **A. Ciò che sarebbe consigliabile** | `program.js`, cioè questo documento. Non cambia mai. |
+| **B. Ciò che decidi di fare** | Le tue modifiche. Comandano. |
+
+Quando una scelta costa qualcosa, l'app lo dice in una riga — «riduce il lavoro
+specifico sui polpacci e lo sposta sul motore aerobico» — e poi la esegue.
+Nessun muro, nessuna conferma da firmare: ogni azione ha un **Annulla** subito
+dopo. Se ci ripensi fra una settimana, **Ripristina** riporta uno slot o tutto
+il programma alla configurazione consigliata.
+
+Tre cose non cambiano mai, qualunque modifica tu faccia:
+
+1. **Lo storico non viene riscritto.** Togliere il braccio di ferro non cancella
+   nessuna delle serie che ci hai già fatto; sostituire lo stacco non rinomina
+   all'indietro quello che avevi sollevato. Le modifiche valgono dalla prossima
+   sessione in poi.
+2. **I guardrail restano attivi** anche sugli esercizi che scegli tu: se segnali
+   Achille o gomito, il carico non sale, esattamente come prima.
+3. **Il consiglio resta consultabile.** Il programma originale non viene
+   sovrascritto: è sempre a due tocchi di distanza.
+
+Se ti sposti molto da qui, la conseguenza da tenere a mente è una sola: i numeri
+delle schermate Polpacci e Presa misureranno quello che fai davvero. Il
+confronto con le raccomandazioni di questo documento diventa indicativo, non
+diretto. Non è un problema — è la differenza fra un programma e il tuo programma.
+
+---
+
 *Il corpo del Discobolo non è un obiettivo estetico da inseguire. È quello che
 succede a un corpo che sa lanciare. Questo programma allena il lancio.*

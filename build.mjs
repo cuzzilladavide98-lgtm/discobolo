@@ -30,7 +30,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const SRC = join(ROOT, 'src');
 
 /* Ordine di dipendenza: ogni modulo puo' usare solo quelli che lo precedono. */
-const MODULI = ['program', 'db', 'training-engine', 'analytics', 'export-import', 'ui', 'app'];
+const MODULI = ['alternatives', 'program', 'db', 'customization', 'training-engine', 'analytics', 'export-import', 'ui', 'app'];
 
 const nomeVar = m => '__M_' + m.replace(/-/g, '_');
 
@@ -89,7 +89,8 @@ ${parti.join('\n')}
    il sorgente su GitHub. Non e' usato dall'interfaccia. */
 window.DISCOBOLO = {
   program: ${nomeVar('program')}, db: ${nomeVar('db')}, engine: ${nomeVar('training-engine')},
-  analytics: ${nomeVar('analytics')}, io: ${nomeVar('export-import')}, ui: ${nomeVar('ui')}
+  analytics: ${nomeVar('analytics')}, io: ${nomeVar('export-import')}, ui: ${nomeVar('ui')},
+  custom: ${nomeVar('customization')}
 };
 })();`;
 

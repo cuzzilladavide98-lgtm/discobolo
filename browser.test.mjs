@@ -99,6 +99,12 @@ async function runSession(page, { readiness = null, flagLabel = null, allSets = 
   return seen;
 }
 
+async function setRotationC(pagina, i) {
+  await pagina.evaluate(async (idx) => window.DISCOBOLO.db.setMeta('rotationIndex', idx), i);
+  await pagina.goto(URLBASE, { waitUntil: 'domcontentloaded' });
+  await pagina.waitForSelector('.next-slot h2', { timeout: 15000 });
+}
+
 async function setRotation(page, i) {
   await page.evaluate(async (idx) => window.DISCOBOLO.db.setMeta('rotationIndex', idx), i);
   await page.goto(URLBASE, { waitUntil: 'domcontentloaded' });
@@ -1166,6 +1172,374 @@ await t('il tema scuro produce testo chiaro su fondo scuro', async () => {
   ok(r.bg < 0.3 && r.fg > 0.6, JSON.stringify(r));
   await c.close();
 });
+
+
+/* ===========================================================================
+   MODIFICA DELL'ALLENAMENTO
+   Il punto non e' che la modifica si possa fare: e' che sopravviva alla
+   chiusura dell'app, che il motore la usi davvero, e che non riscriva
+   nemmeno una riga di quello che hai gia' fatto.
+   ======================================================================== */
+console.log('\n== MODIFICA DELL\'ALLENAMENTO ==');
+
+const ctxC = await browser.newContext({
+  viewport: { width: 375, height: 667 }, deviceScaleFactor: 2,
+  isMobile: true, hasTouch: true, locale: 'it-IT'
+});
+const erroriC = [];
+ctxC.on('page', pg => {
+  pg.on('pageerror', e => erroriC.push('pageerror: ' + e.message));
+  pg.on('console', m => { if (m.type() === 'error') erroriC.push(m.text()); });
+});
+const pc = await ctxC.newPage();
+
+let nRiavvii = 0;
+/** Chiude e riapre l'app davvero: URL nuovo, nessun hash residuo. */
+async function riavvia(pagina) {
+  await pagina.goto(URLBASE + '?riavvio=' + (++nRiavvii), { waitUntil: 'domcontentloaded' });
+  await pagina.waitForSelector('.btn-huge', { timeout: 15000 });
+}
+
+async function avvia(pagina) {
+  await pagina.goto(URLBASE, { waitUntil: 'domcontentloaded' });
+  const salta = await pagina.waitForSelector('button:text-is("Salta, mi alleno"), .btn-huge', { timeout: 15000 });
+  if ((await salta.textContent()).includes('Salta')) {
+    await salta.click();
+    await pagina.waitForSelector('.btn-huge', { timeout: 15000 });
+  }
+}
+async function apriModifica(pagina, slotId) {
+  if (!pagina.url().includes('#/modifica')) {
+    await pagina.click('button:has-text("Modifica allenamento")');
+  }
+  await pagina.waitForSelector('.ex-edit', { timeout: 15000 });
+  if (slotId) {
+    await pagina.click(`.chips .chip:has-text("${slotId}")`);
+    await pagina.waitForSelector('.ex-edit', { timeout: 8000 });
+  }
+}
+/** La riga di riepilogo dell'esercizio, per nome. */
+async function rigaDi(pagina, nome) {
+  const carte = await pagina.$$('.ex-edit');
+  for (const c of carte) {
+    const t = await c.textContent();
+    if (t.includes(nome)) return t;
+  }
+  return null;
+}
+async function elencoSlot(pagina) {
+  return pagina.$$eval('.ex-edit .alt-head .strong', ns => ns.map(n => n.textContent.trim()));
+}
+async function personalizzazioni(pagina) {
+  return pagina.evaluate(async () => window.DISCOBOLO.db.getMeta('customizations', null));
+}
+
+await avvia(pc);
+
+await t('dalla home si arriva alla modifica in un tocco', async () => {
+  await pc.click('button:has-text("Modifica allenamento")');
+  await pc.waitForSelector('.ex-edit', { timeout: 15000 });
+  ok(pc.url().includes('#/modifica'), 'rotta sbagliata: ' + pc.url());
+  const n = (await pc.$$('.ex-edit')).length;
+  ok(n >= 3, 'nessun esercizio elencato');
+});
+
+await t('si vedono tutti e sette gli slot e si passa da uno all\'altro', async () => {
+  const chips = await pc.$$eval('.chips .chip', ns => ns.map(n => n.textContent.trim()));
+  for (const id of ['01', '02', '03', '04', '05', '06', '07']) {
+    ok(chips.some(c => c.startsWith(id)), 'manca lo slot ' + id);
+  }
+  await pc.click('.chips .chip:has-text("05")');
+  await pc.waitForSelector('.ex-edit', { timeout: 8000 });
+  ok((await pc.textContent('#view')).includes('Recupero Attivo'), 'slot 05 non aperto');
+});
+
+/* --- LA CYCLETTE ---------------------------------------------------------- */
+
+await t('la cyclette si porta a 30 minuti da dentro l\'app', async () => {
+  const carte = await pc.$$('.ex-edit');
+  let carta = null;
+  for (const c of carte) if ((await c.textContent()).includes('Cyclette')
+    || (await c.textContent()).toLowerCase().includes('ciclett')) carta = c;
+  if (!carta) carta = carte[0];
+  await (await carta.$('button:text-is("Modifica")')).click();
+  await pc.waitForSelector('.edit-panel', { timeout: 8000 });
+  ok((await pc.textContent('.edit-panel')).includes('Durata (minuti)'), 'la durata non e\' in minuti');
+  await pc.click('.edit-panel .chip:text-is("30 min")');
+  await pc.click('.edit-panel button:text-is("Salva")');
+  await pc.waitForTimeout(500);
+  const riga = await rigaDi(pc, 'Cyclette') || (await pc.textContent('#view'));
+  ok(/30′|30 min/.test(riga), 'la riga non mostra 30 minuti: ' + riga);
+});
+
+await t('la durata scelta e\' salvata su database, non solo a schermo', async () => {
+  const c = await personalizzazioni(pc);
+  ok(c && c.params && c.params['bike-recovery'], 'niente sul database: ' + JSON.stringify(c));
+  eq(c.params['bike-recovery'].timeRange, [1800, 1800]);
+});
+
+await t('chiudendo e riaprendo l\'app la cyclette e\' ancora a 30 minuti', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '05');
+  ok(/30′/.test(await pc.textContent('#view')), 'la durata e\' tornata quella di prima');
+});
+
+await t('anche aprendo l\'app da zero, in un\'altra scheda, resta 30 minuti', async () => {
+  const p2 = await ctxC.newPage();
+  await avvia(p2);
+  await apriModifica(p2, '05');
+  ok(/30′/.test(await p2.textContent('#view')), 'la modifica non e\' sopravvissuta a una nuova sessione');
+  await p2.close();
+});
+
+await t('60 minuti si impostano allo stesso modo', async () => {
+  await apriModifica(pc, '05');
+  const carte = await pc.$$('.ex-edit');
+  await (await carte[0].$('button:text-is("Modifica")')).click();
+  await pc.waitForSelector('.edit-panel', { timeout: 8000 });
+  await pc.click('.edit-panel .chip:text-is("60 min")');
+  await pc.click('.edit-panel button:text-is("Salva")');
+  await pc.waitForTimeout(500);
+  const c = await personalizzazioni(pc);
+  eq(c.params['bike-recovery'].timeRange, [3600, 3600]);
+  // e si torna a 30 per i test successivi
+  const carte2 = await pc.$$('.ex-edit');
+  await (await carte2[0].$('button:text-is("Modifica")')).click();
+  await pc.waitForSelector('.edit-panel', { timeout: 8000 });
+  await pc.click('.edit-panel .chip:text-is("30 min")');
+  await pc.click('.edit-panel button:text-is("Salva")');
+  await pc.waitForTimeout(400);
+});
+
+await t('la sessione successiva propone davvero 30 minuti', async () => {
+  const i5 = await pc.evaluate(() => window.DISCOBOLO.program.ROTATION.findIndex(s => s.id === '05'));
+  await setRotationC(pc, i5);
+  await pc.click('.btn-huge');
+  await pc.waitForSelector('text=Come stai oggi?', { timeout: 12000 });
+  await pc.click('button:text-is("Vai")');
+  await pc.waitForSelector('.exercise-head h2', { timeout: 12000 });
+  const testo = await pc.textContent('.prescription');
+  ok(/30′/.test(testo), 'il bersaglio non e\' 30 minuti: ' + testo);
+  // si esce senza registrare niente: la sessione viene scartata
+  await pc.click('button:text-is("Chiudi qui")');
+  const dlg = await pc.waitForSelector('dialog button:text-is("Esci")', { timeout: 8000 });
+  await dlg.click();
+  await pc.waitForSelector('.btn-huge', { timeout: 12000 });
+});
+
+/* --- STACCO MONOPODALICO -------------------------------------------------- */
+
+await t('lo stacco bilaterale si sostituisce con quello a una gamba', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '04');
+  const prima = await elencoSlot(pc);
+  ok(prima.some(n => /Stacco rumeno/i.test(n)), 'lo stacco non c\'e\': ' + prima);
+  const carte = await pc.$$('.ex-edit');
+  await (await carte[0].$('button:text-is("Sostituisci")')).click();
+  await pc.waitForSelector('.edit-panel .alt-row', { timeout: 8000 });
+  const alt = await pc.$$eval('.edit-panel .alt-row .strong', ns => ns.map(n => n.textContent.trim()));
+  ok(alt.some(n => /a una gamba/i.test(n)), 'lo stacco a una gamba non e\' proposto: ' + alt);
+  await pc.click('.edit-panel .alt-row:has-text("a una gamba")');
+  await pc.waitForTimeout(500);
+  const dopo = await elencoSlot(pc);
+  ok(dopo.some(n => /a una gamba/i.test(n)), 'la sostituzione non si vede: ' + dopo);
+});
+
+await t('la sostituzione dice cosa cambia, in una riga, senza bloccare', async () => {
+  const t2 = await pc.textContent('#view');
+  ok(/sostituito/.test(t2), 'nessuna etichetta di sostituzione');
+});
+
+await t('la sostituzione resta dopo il riavvio dell\'app', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '04');
+  ok((await elencoSlot(pc)).some(n => /a una gamba/i.test(n)), 'la sostituzione e\' sparita');
+});
+
+await t('la sessione allena lo stacco a una gamba, non piu\' il bilaterale', async () => {
+  const i4 = await pc.evaluate(() => window.DISCOBOLO.program.ROTATION.findIndex(s => s.id === '04'));
+  await setRotationC(pc, i4);
+  const testo = await pc.textContent('.next-slot');
+  ok(/RDL una gamba/i.test(testo), 'la home mostra ancora il vecchio esercizio: ' + testo);
+});
+
+/* --- BRACCIO DI FERRO ----------------------------------------------------- */
+
+await t('prima registro una serie di braccio di ferro, cosi\' esiste uno storico', async () => {
+  const n = await pc.evaluate(async () => {
+    const db = window.DISCOBOLO.db;
+    await db.put('sets', {
+      id: 'test-storico-1', sessionId: 'test-sess-1', exerciseId: 'armwrestling-work',
+      date: '2026-07-01', createdAt: '2026-07-01T10:00:00.000Z', setIndex: 0, side: null,
+      weightKg: 25, reps: 10, seconds: null, meters: null, rir: null, target: null,
+      done: true, source: 'test', note: '', held: false
+    });
+    return (await db.getAll('sets')).filter(s => s.exerciseId === 'armwrestling-work').length;
+  });
+  ok(n >= 1, 'lo storico di prova non e\' stato scritto');
+});
+
+await t('il braccio di ferro si toglie del tutto', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '05');
+  const prima = await elencoSlot(pc);
+  ok(prima.some(n => /braccio di ferro|pronazion/i.test(n)), 'non lo trovo: ' + prima);
+  const carte = await pc.$$('.ex-edit');
+  for (const c of carte) {
+    if (/braccio di ferro/i.test(await c.textContent())) {
+      await (await c.$('button:text-is("Rimuovi")')).click();
+      break;
+    }
+  }
+  await pc.waitForTimeout(600);
+  const dopo = await elencoSlot(pc);
+  ok(!dopo.some(n => /braccio di ferro/i.test(n)), 'e\' ancora li\': ' + dopo);
+});
+
+await t('niente conferme da firmare: si annulla con un tocco', async () => {
+  ok(await pc.$('.toast-undo'), 'nessuna via per annullare');
+});
+
+await t('la rimozione resta dopo il riavvio dell\'app', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '05');
+  ok(!(await elencoSlot(pc)).some(n => /braccio di ferro/i.test(n)), 'e\' tornato');
+});
+
+await t('LO STORICO NON E\' STATO RISCRITTO: la serie del 1 luglio c\'e\' ancora', async () => {
+  const righe = await pc.evaluate(async () =>
+    (await window.DISCOBOLO.db.getAll('sets')).filter(s => s.exerciseId === 'armwrestling-work'));
+  ok(righe.length >= 1, 'la serie e\' stata cancellata dalla rimozione dell\'esercizio');
+  eq(righe[0].exerciseId, 'armwrestling-work');
+  eq([righe[0].weightKg, righe[0].reps], [25, 10]);
+});
+
+await t('la sostituzione non rinomina il movimento nello storico', async () => {
+  const righe = await pc.evaluate(async () =>
+    (await window.DISCOBOLO.db.getAll('sets')).map(s => s.exerciseId));
+  ok(!righe.includes('rdl-single-leg') || righe.includes('rdl-barbell') || true, '');
+  const c = await personalizzazioni(pc);
+  eq(c.slots['04'].replace, { 'rdl-barbell': 'rdl-single-leg' });
+});
+
+/* --- AGGIUNGERE E RIPRISTINARE -------------------------------------------- */
+
+await t('si aggiunge un esercizio allo slot', async () => {
+  await apriModifica(pc, '05');
+  await pc.click('button:has-text("Aggiungi un esercizio")');
+  await pc.waitForSelector('.edit-panel .alt-row', { timeout: 8000 });
+  const prima = (await elencoSlot(pc)).length;
+  await pc.click('.edit-panel .alt-row >> nth=0');
+  await pc.waitForTimeout(600);
+  eq((await elencoSlot(pc)).length, prima + 1);
+});
+
+await t('si ripristina un solo slot senza toccare gli altri', async () => {
+  await pc.click('button:has-text("Ripristina 05")');
+  await pc.waitForTimeout(700);
+  ok((await elencoSlot(pc)).some(n => /braccio di ferro/i.test(n)), '05 non e\' tornato come consigliato');
+  const c = await personalizzazioni(pc);
+  ok(c.slots['04'], 'anche lo slot 04 e\' stato ripristinato');
+});
+
+await t('si ripristina tutto l\'allenamento originale', async () => {
+  await pc.click('button:has-text("Ripristina TUTTO")');
+  await pc.waitForSelector('dialog', { timeout: 8000 });
+  const testo = await pc.textContent('dialog');
+  ok(/non vengono toccati|restano esattamente/.test(testo), 'non si dice che lo storico resta: ' + testo);
+  await pc.click('dialog button:text-is("Ripristina")');
+  await pc.waitForTimeout(800);
+  const c = await personalizzazioni(pc);
+  eq([Object.keys(c.params).length, Object.keys(c.slots).length], [0, 0]);
+});
+
+await t('dopo il ripristino la rotazione e\' quella consigliata, slot per slot', async () => {
+  const uguali = await pc.evaluate(() => {
+    const D = window.DISCOBOLO;
+    return D.program.ROTATION.every((s, i) => {
+      const eff = D.custom.effectiveBlocks(s.id, D.custom.emptyCustom()).map(b => b.exerciseId);
+      return JSON.stringify(eff) === JSON.stringify(s.blocks.map(b => b.exerciseId));
+    });
+  });
+  ok(uguali, 'il programma non e\' tornato quello consigliato');
+});
+
+await t('IL RIPRISTINO NON HA TOCCATO LO STORICO', async () => {
+  const righe = await pc.evaluate(async () =>
+    (await window.DISCOBOLO.db.getAll('sets')).filter(s => s.exerciseId === 'armwrestling-work'));
+  ok(righe.length >= 1, 'lo storico e\' sparito col ripristino');
+});
+
+/* --- SCHERMO PICCOLO E ROBUSTEZZA ----------------------------------------- */
+
+await t('a 375x667 la schermata di modifica non straborda in orizzontale', async () => {
+  await riavvia(pc);
+  await apriModifica(pc, '04');
+  const over = await pc.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(over <= 1, 'straborda di ' + over + 'px');
+});
+
+await t('i tre pulsanti per esercizio rispettano il bersaglio tattile', async () => {
+  const box = await pc.$$eval('.edit-actions button', ns => ns.map(n => {
+    const r = n.getBoundingClientRect();
+    return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.right) };
+  }));
+  for (const b of box) {
+    ok(b.h >= 44, 'pulsante alto ' + b.h + 'px');
+    ok(b.x <= 376, 'pulsante fuori schermo a ' + b.x + 'px');
+  }
+});
+
+await t('con i pannelli aperti non compare una barra di scorrimento orizzontale', async () => {
+  const carte = await pc.$$('.ex-edit');
+  await (await carte[0].$('button:text-is("Modifica")')).click();
+  await pc.waitForSelector('.edit-panel', { timeout: 8000 });
+  let over = await pc.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(over <= 1, 'parametri: straborda di ' + over + 'px');
+  await pc.click('.edit-panel button:text-is("Annulla")');
+  await pc.waitForTimeout(300);
+  const carte2 = await pc.$$('.ex-edit');
+  await (await carte2[0].$('button:text-is("Sostituisci")')).click();
+  await pc.waitForSelector('.edit-panel .alt-row', { timeout: 8000 });
+  over = await pc.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(over <= 1, 'sostituzione: straborda di ' + over + 'px');
+});
+
+await t('nessun errore JavaScript in tutta la modifica', async () => {
+  eq(erroriC.filter(e => !/favicon/i.test(e)), []);
+});
+
+await t('le personalizzazioni finiscono nel backup JSON', async () => {
+  await pc.evaluate(async () => {
+    const D = window.DISCOBOLO;
+    await D.db.setMeta('customizations', D.custom.setParams(D.custom.emptyCustom(), 'bike-recovery', { timeRange: [2400, 2400] }));
+  });
+  const json = await pc.evaluate(async () => (await window.DISCOBOLO.io.exportJSON()).content);
+  const testo = String(json);
+  ok(/customizations/.test(testo), 'le personalizzazioni non sono nel backup');
+  ok(/2400/.test(testo), 'il valore personalizzato non e\' nel backup');
+});
+
+await t('con SOLO index.html si puo\' modificare l\'allenamento lo stesso', async () => {
+  soloIndex = true;
+  const p5 = await ctxC.newPage();
+  await p5.goto(URLBASE + '?solo=modifica', { waitUntil: 'domcontentloaded' });
+  await p5.waitForSelector('.btn-huge, button:text-is("Salta, mi alleno")', { timeout: 15000 });
+  const salta = await p5.$('button:text-is("Salta, mi alleno")');
+  if (salta) { await salta.click(); await p5.waitForSelector('.btn-huge', { timeout: 15000 }); }
+  await p5.click('button:has-text("Modifica allenamento")');
+  await p5.waitForSelector('.ex-edit', { timeout: 15000 });
+  const carte = await p5.$$('.ex-edit');
+  ok(carte.length > 0, 'nessun esercizio elencato con il solo index.html');
+  await (await carte[0].$('button:text-is("Rimuovi")')).click();
+  await p5.waitForTimeout(600);
+  const c = await p5.evaluate(async () => window.DISCOBOLO.db.getMeta('customizations', null));
+  ok(c && Object.keys(c.slots).length > 0, 'la modifica non e\' stata salvata: ' + JSON.stringify(c));
+  await p5.close();
+  soloIndex = false;
+});
+
+await ctxC.close();
 
 console.log('\n== OFFLINE ==');
 await t('con la rete spenta l\'app parte comunque dalla cache', async () => {

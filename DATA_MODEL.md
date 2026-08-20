@@ -42,8 +42,10 @@ serie si registri.
 ### Sorgenti e costruzione
 
 ```
+src/alternatives.js ─── catalogo delle alternative sostituibili (DATI)
 src/program.js ──────── esercizi, rotazione, batteria di test, seed (DATI)
 src/db.js ───────────── IndexedDB: apertura, migrazioni, CRUD, dump/restore
+src/customization.js ── sovrapposizione: consiglio + modifiche tue (PURO)
 src/training-engine.js  progressione, guardrail, retest (PURO)
 src/analytics.js ────── volumi, tendenze, passi di progressione (PURO)
 src/export-import.js ── JSON, CSV, import HEVY
@@ -63,8 +65,14 @@ Niente bundler, niente dipendenze: **l'utente non deve mai eseguirlo**,
 `index.html` è già costruito e versionato nella repository.
 
 Il bundle espone `window.DISCOBOLO` (moduli `program`, `db`, `engine`,
-`analytics`, `io`, `ui`): serve ai test automatici e al recupero manuale dei
-dati dalla console. L'interfaccia non lo usa.
+`analytics`, `io`, `ui`, `custom`): serve ai test automatici e al recupero
+manuale dei dati dalla console. L'interfaccia non lo usa.
+
+`alternatives.js` e `customization.js` non sono moduli decorativi: sono
+compilati dentro `index.html` come tutti gli altri, e la schermata «Modifica
+allenamento» non funzionerebbe senza. Il test che serve **solo `index.html`**
+apre anche quella schermata e ci rimuove un esercizio, per essere sicuri che
+non sia rimasta appesa a un file esterno.
 
 **Direzione delle dipendenze:** `app.js` è l'unico che conosce tutti gli altri.
 `training-engine.js` e `analytics.js` conoscono solo `program.js`. `db.js` non
@@ -86,6 +94,7 @@ conosce nessuno.
 | `rotationIndex` | numero 0–6 | Posizione nella rotazione. **Unico stato che governa "cosa faccio adesso"** |
 | `lastFlags` | array di stringhe | Zone dolenti dell'ultima sessione: serve a rilevare i fastidi ripetuti |
 | `lastBackupAt` | ISO 8601 | Ultimo export JSON, per il promemoria di backup |
+| `customizations` | oggetto | Le modifiche al programma. Assente = programma consigliato |
 
 ### Store `sessions`
 
@@ -424,6 +433,65 @@ un danno di accessibilità, non una raffinatezza.
 **Colore mai da solo.** Ogni tendenza porta una freccia e una parola.
 
 **`100dvh` oltre a `100vh`**, per la barra di Safari che compare e scompare.
+
+---
+
+## 10-bis. Personalizzazione: due strati, mai uno solo
+
+`program.js` è il programma **consigliato**, costruito sulle prove citate in
+`SCIENTIFIC_BASIS.md`. Non viene mai riscritto dall'app: né a runtime, né al
+salvataggio, né al ripristino. È una costante.
+
+Le modifiche dell'utente vivono in un secondo oggetto, salvato in `meta` sotto
+la chiave `customizations`:
+
+```js
+{
+  version: 1,
+  updatedAt: '2026-08-20T10:12:00.000Z',
+  params: {                              // parametri cambiati, per esercizio
+    'bike-recovery': { timeRange: [1800, 1800] }
+  },
+  slots: {                               // composizione cambiata, per slot
+    '04': {
+      replace: { 'rdl-barbell': 'rdl-single-leg' },   // chiave = esercizio ORIGINALE
+      removed: ['reverse-nordic'],
+      added:   [{ exerciseId: 'calf-seated-dumbbell', tag: 'POLPACCI', optional: false }]
+    }
+  }
+}
+```
+
+Il motore non legge mai `ROTATION` direttamente quando c'è un `custom`: legge
+`effectiveBlocks(slotId, custom)` ed `effectiveExercise(id, custom)`. Senza
+personalizzazioni le due strade danno esattamente lo stesso risultato, e c'è un
+test che lo verifica slot per slot.
+
+**Perché due strati e non uno.**
+
+1. `replace` ha come chiave l'esercizio **originale** dello slot, non quello
+   attualmente visibile. Sostituire due volte non produce una catena
+   `A→B→C`: produce sempre `A→C`. Rimettere l'originale cancella la voce.
+2. Il ripristino è la cancellazione di un oggetto, non una ricostruzione. Non
+   c'è modo di ripristinare «male».
+3. **Lo storico non viene mai toccato.** Le serie in `sets` conservano il loro
+   `exerciseId`: togliere un esercizio dal programma non cancella un solo
+   allenamento già fatto, e sostituirlo non rinomina niente all'indietro. Le
+   personalizzazioni valgono dalla sessione successiva in poi.
+
+**Compatibilità.** Un backup precedente alla 1.2.0 semplicemente non ha la
+chiave `customizations`: `normalizeCustom(null)` restituisce l'oggetto vuoto,
+cioè il programma consigliato. Per questo lo schema resta alla versione 1 e non
+serve una migrazione. `normalizeCustom` scarta anche gli id di esercizi o di
+slot che non esistono, così un backup manomesso o costruito da una versione
+futura non manda in errore l'avvio.
+
+**Bersaglio dentro la forbice.** `computeTarget` limita sempre il bersaglio al
+tetto prescritto, e al pavimento solo alla prima esposizione. Serve proprio qui:
+se porti la cyclette a 40 minuti, la prima seduta deve proporre 40 minuti, non i
+15 del punto di partenza scritto nel programma consigliato. Il pavimento non si
+applica dopo, altrimenti rialzerebbe un bersaglio che un guardrail aveva
+abbassato di proposito.
 
 ---
 

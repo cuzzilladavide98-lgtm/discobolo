@@ -7,6 +7,7 @@
 
 import { EXERCISES, TEST_BATTERY } from './program.js';
 import { exposuresFor, bestOfExposure } from './training-engine.js';
+import { resolveExercise, addedByFocus } from './customization.js';
 
 const DAY = 86400000;
 
@@ -255,12 +256,20 @@ export function testsForFocus(tests, battery, focus) {
 
 /* --- riepilogo POLPACCI ---------------------------------------------------- */
 
-export function calfSummary(sets, measurements, tests = [], now = new Date()) {
-  const heavy = seriesFor(sets, 'calf-standing-deficit');
-  const soleus = seriesFor(sets, 'calf-seated-barbell');
-  const metabolic = seriesFor(sets, 'calf-metabolic');
-  const tendon = seriesFor(sets, 'achilles-iso');
-  const tib = seriesFor(sets, 'tibialis-raise');
+export function calfSummary(sets, measurements, tests = [], now = new Date(), custom = null) {
+  // se hai sostituito un esercizio, la riga segue il sostituto; se lo hai
+  // tolto, la riga resta vuota perche' quel lavoro non lo fai piu'.
+  const via = (id) => { const r = resolveExercise(id, custom); return r.id ? seriesFor(sets, r.id) : []; };
+  const exOf = (id) => { const r = resolveExercise(id, custom); return r.id ? EXERCISES[r.id] : EXERCISES[id]; };
+
+  const heavy = via('calf-standing-deficit');
+  const soleus = via('calf-seated-barbell');
+  const metabolic = via('calf-metabolic');
+  const tendon = via('achilles-iso');
+  const tib = via('tibialis-raise');
+  // il polpaccio che hai aggiunto tu conta come lavoro pesante, non sparisce
+  for (const id of addedByFocus(custom, 'calf')) heavy.push(...seriesFor(sets, id));
+  heavy.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const vol = weeklyDirectSets(sets, 'calf', 28, now);
   const exp = exposureCount(sets, 'calf', 28, now);
@@ -278,7 +287,8 @@ export function calfSummary(sets, measurements, tests = [], now = new Date()) {
     weeklySets: vol.perWeek, exposures28: exp,
     target: { min: 6, good: 9, max: 12 },     // vedi SCIENTIFIC_BASIS: rese decrescenti oltre ~9-12
     heavy, soleus, metabolic, tendon, tibialis: tib,
-    performanceTrend: trend(stepSeries(EXERCISES['calf-standing-deficit'], heavy)),
+    heavyExercise: exOf('calf-standing-deficit'),
+    performanceTrend: trend(stepSeries(exOf('calf-standing-deficit'), heavy)),
     circumference: {
       series: meas.map(m => ({ date: m.date, L: m.calfL, R: m.calfR })),
       last: lastMeas ? { date: lastMeas.date, L: lastMeas.calfL, R: lastMeas.calfR } : null,
@@ -294,7 +304,11 @@ export function calfSummary(sets, measurements, tests = [], now = new Date()) {
  * La presa non è una qualità sola: mostriamo le quattro che alleniamo,
  * ognuna con la sua metrica reale. Nessun punteggio unico, nessun radar.
  */
-export function gripSummary(sets, measurements, tests = [], now = new Date()) {
+export function gripSummary(sets, measurements, tests = [], now = new Date(), custom = null) {
+  const extra = addedByFocus(custom, 'grip').map(id => ({
+    key: 'agg-' + id, label: EXERCISES[id].short, exerciseId: id,
+    metric: EXERCISES[id].metrics[0], aggiunto: true
+  }));
   const qualities = [
     { key: 'sostegno-sbarra', label: 'Sostegno (sbarra)', exerciseId: 'hang-weighted', metric: 'seconds' },
     { key: 'sostegno-carico', label: 'Sostegno (carico pesante)', exerciseId: 'farmer-heavy', metric: 'meters' },
@@ -302,10 +316,16 @@ export function gripSummary(sets, measurements, tests = [], now = new Date()) {
     { key: 'polso', label: 'Polso e pronazione', exerciseId: 'armwrestling-work', metric: 'reps' },
     { key: 'resistenza', label: 'Resistenza di presa', exerciseId: 'farmer-long', metric: 'meters' }
   ].map(q => {
+    // segue la sostituzione; se l'hai tolto del tutto, la qualita' sparisce
+    const r = resolveExercise(q.exerciseId, custom);
+    if (!r.id) return null;
+    return { ...q, exerciseId: r.id, sostituito: r.status === 'sostituito' };
+  }).filter(Boolean).concat(extra).map(q => {
     const s = seriesFor(sets, q.exerciseId);
     const ex = EXERCISES[q.exerciseId];
     return {
       ...q, exercise: ex, series: s, steps: stepSeries(ex, s),
+      label: (q.sostituito || q.aggiunto) ? ex.short : q.label,
       last: s.length ? s[s.length - 1] : null,
       lastText: s.length ? formatPerf(s[s.length - 1], ex) : '—',
       daysSince: s.length ? daysAgo(s[s.length - 1].date, now) : null,

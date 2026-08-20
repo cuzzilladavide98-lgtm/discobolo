@@ -6,8 +6,13 @@ import {
   computeTarget, exposuresFor, bestOfExposure, guardrailFor, stallCount,
   buildSession, nextRotationIndex, slotByIndex, testStatus, roundLoad, estimateMinutes
 } from '../src/training-engine.js';
-import { EXERCISES, ROTATION, TEST_BATTERY } from '../src/program.js';
+import { EXERCISES, ALTERNATIVES, ROTATION, TEST_BATTERY } from '../src/program.js';
 import * as A from '../src/analytics.js';
+import {
+  emptyCustom, normalizeCustom, isCustomized, effectiveExercise, effectiveBlocks,
+  effectiveSlot, effectiveCatalogInUse, replaceExercise, removeExercise, addExercise,
+  setParams, resetSlot, resetAll, compatibility, candidatesFor, describeChanges
+} from '../src/customization.js';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -42,10 +47,24 @@ t('ogni esercizio ha metriche, prescrizione, progressione, start, why', () => {
     ok(Array.isArray(ex.regions), 'regions mancanti ' + id);
   }
 });
-t('nessun esercizio orfano (tutti usati o segnalati)', () => {
+t('nessun esercizio orfano (tutti usati o nel catalogo alternative)', () => {
   const used = new Set(ROTATION.flatMap(s => s.blocks.map(b => b.exerciseId)));
-  const orphans = Object.keys(EXERCISES).filter(id => !used.has(id));
+  const orphans = Object.keys(EXERCISES).filter(id => !used.has(id) && !EXERCISES[id].catalogOnly);
   eq(orphans, [], 'esercizi non usati: ');
+});
+t('ogni alternativa del catalogo e\' marcata e collegata a qualcosa di reale', () => {
+  for (const ex of Object.values(ALTERNATIVES)) {
+    ok(ex.catalogOnly === true, `${ex.id}: alternativa senza catalogOnly`);
+    ok(typeof ex.altOf === 'string' && ex.altOf, `${ex.id}: nessun altOf`);
+    ok(EXERCISES[ex.altOf], `${ex.id}: altOf punta a ${ex.altOf}, che non esiste`);
+  }
+});
+t('nessuna alternativa del catalogo e\' irraggiungibile dalla rotazione', () => {
+  const used = [...new Set(ROTATION.flatMap(s => s.blocks.map(b => b.exerciseId)))];
+  const reachable = new Set();
+  for (const id of used) for (const c of candidatesFor(id, { limit: 99 })) reachable.add(c.id);
+  const dead = Object.keys(ALTERNATIVES).filter(id => !reachable.has(id));
+  eq(dead, [], 'alternative mai proposte: ');
 });
 t('le metriche dichiarate coprono i valori di start', () => {
   for (const ex of Object.values(EXERCISES)) {
@@ -248,6 +267,7 @@ t('ogni esercizio con guardrail su regioni fragili ha una variante', () => {
   for (const ex of Object.values(EXERCISES)) {
     if (!ex.regions.some(r => fragile.includes(r))) continue;
     if (ex.progression.type === 'fixed') continue;
+    if (ex.catalogOnly) continue; // le alternative sono gia' varianti: il guardrail scarica il carico
     ok(ex.alt || ex.focus === 'strength', `${ex.id} carica ${ex.regions} senza variante`);
   }
 });
@@ -581,6 +601,337 @@ t('12 sessioni con Achille sempre segnalato: il carico non sale mai', () => {
     for (let j = 0; j < 6; j++) idx = nextRotationIndex(idx, true); // torna allo stesso slot
   }
   ok(loads.every((l, i) => i === 0 || l <= loads[i - 1]), 'il carico e\' salito nonostante il flag: ' + loads);
+});
+
+
+/* ===========================================================================
+   PERSONALIZZAZIONE DELL'ALLENAMENTO
+   La scienza guida, non blocca: il programma consigliato non cambia mai, le
+   modifiche stanno sopra, e lo storico non viene mai riscritto.
+   ======================================================================== */
+
+console.log('\n== PERSONALIZZAZIONE: BASE ==');
+
+t('senza personalizzazioni il programma effettivo e\' quello consigliato', () => {
+  const c = emptyCustom();
+  for (const slot of ROTATION) {
+    eq(effectiveBlocks(slot.id, c).map(b => b.exerciseId), slot.blocks.map(b => b.exerciseId), slot.id + ': ');
+  }
+  ok(!isCustomized(c), 'un programma vuoto risulta personalizzato');
+});
+
+t('senza personalizzazioni buildSession e\' identico a prima', () => {
+  for (let i = 0; i < ROTATION.length; i++) {
+    const a = buildSession(i, []), b = buildSession(i, [], { custom: emptyCustom() });
+    eq(a.items.map(x => x.exerciseId), b.items.map(x => x.exerciseId), 'slot ' + i + ': ');
+    eq(a.estimatedMinutes, b.estimatedMinutes, 'minuti slot ' + i + ': ');
+  }
+});
+
+t('program.js non viene mai modificato dalle personalizzazioni', () => {
+  const prima = JSON.stringify(EXERCISES['bike-recovery']);
+  let c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [1800, 1800] });
+  c = replaceExercise(c, '04', 'rdl-barbell', 'rdl-single-leg');
+  c = removeExercise(c, '05', 'armwrestling-work');
+  eq(JSON.stringify(EXERCISES['bike-recovery']), prima, 'il catalogo e\' stato mutato: ');
+  eq(ROTATION.find(s => s.id === '04').blocks.map(b => b.exerciseId).includes('rdl-barbell'), true);
+});
+
+console.log('\n== PERSONALIZZAZIONE: DURATA (LA CYCLETTE) ==');
+
+t('la cyclette si porta a 30 minuti esatti', () => {
+  const c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [1800, 1800] });
+  const ex = effectiveExercise('bike-recovery', c);
+  eq(ex.prescription.timeRange, [1800, 1800]);
+  ok(ex.customized, 'non risulta personalizzato');
+});
+
+t('20, 30, 40 e 60 minuti sono tutti accettati', () => {
+  for (const min of [20, 30, 40, 60]) {
+    const c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [min * 60, min * 60] });
+    eq(effectiveExercise('bike-recovery', c).prescription.timeRange, [min * 60, min * 60], min + ' min: ');
+  }
+});
+
+t('la sessione con la cyclette a 60 minuti dura davvero di piu\'', () => {
+  const i5 = ROTATION.findIndex(s => s.id === '05');
+  const base = buildSession(i5, []);
+  const c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [3600, 3600] });
+  const dopo = buildSession(i5, [], { custom: c });
+  ok(dopo.estimatedMinutes > base.estimatedMinutes + 25,
+    `durata non aggiornata: prima ${base.estimatedMinutes}, dopo ${dopo.estimatedMinutes}`);
+});
+
+t('il motore propone davvero il bersaglio personalizzato, non quello di partenza', () => {
+  const c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [2400, 2400] });
+  const i5 = ROTATION.findIndex(s => s.id === '05');
+  const it = buildSession(i5, [], { custom: c }).items.find(x => x.exerciseId === 'bike-recovery');
+  eq(it.target.seconds, 2400);
+});
+
+t('un valore rimesso uguale all\'originale smette di essere una modifica', () => {
+  const orig = EXERCISES['bike-recovery'].prescription.timeRange;
+  let c = setParams(emptyCustom(), 'bike-recovery', { timeRange: [1800, 1800] });
+  ok(isCustomized(c), 'la modifica non risulta');
+  c = setParams(c, 'bike-recovery', { timeRange: orig });
+  ok(!isCustomized(c), 'la modifica e\' rimasta anche se il valore e\' tornato quello consigliato');
+});
+
+console.log('\n== PERSONALIZZAZIONE: SOSTITUIRE ==');
+
+t('lo stacco a gambe tese diventa monopodalico', () => {
+  const c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  const ids = effectiveBlocks('04', c).map(b => b.exerciseId);
+  ok(ids.includes('rdl-single-leg'), 'il monopodalico non c\'e\'');
+  ok(!ids.includes('rdl-barbell'), 'il bilaterale e\' rimasto');
+});
+
+t('la sostituzione mantiene la posizione nell\'ordine della sessione', () => {
+  const c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  eq(effectiveBlocks('04', c)[0].exerciseId, 'rdl-single-leg');
+});
+
+t('sostituire due volte non crea una catena: si torna sempre all\'originale', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = replaceExercise(c, '04', 'rdl-single-leg', 'rdl-kickstand');
+  eq(Object.keys(c.slots['04'].replace), ['rdl-barbell']);
+  eq(effectiveBlocks('04', c).map(b => b.exerciseId).includes('rdl-kickstand'), true);
+});
+
+t('rimettere l\'esercizio originale cancella la personalizzazione', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = replaceExercise(c, '04', 'rdl-single-leg', 'rdl-barbell');
+  ok(!isCustomized(c, '04'), 'la personalizzazione e\' rimasta: ' + JSON.stringify(c.slots));
+});
+
+t('il motore allena l\'esercizio sostituito, non quello vecchio', () => {
+  const c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  const i4 = ROTATION.findIndex(s => s.id === '04');
+  const s = buildSession(i4, [], { custom: c });
+  ok(s.items.some(i => i.exerciseId === 'rdl-single-leg'), 'il sostituto non e\' in sessione');
+  ok(!s.items.some(i => i.exerciseId === 'rdl-barbell'), 'il vecchio e\' ancora in sessione');
+  eq(s.items.find(i => i.exerciseId === 'rdl-single-leg').replacedFrom, 'rdl-barbell');
+});
+
+t('l\'avvertimento c\'e\', ed e\' una riga sola, ma non blocca', () => {
+  const c = compatibility('calf-standing-deficit', 'bike-recovery');
+  eq(c.level, 'diverso');
+  ok(/polpacci/.test(c.note), 'l\'avvertimento non nomina il lavoro che si perde: ' + c.note);
+  ok(c.note.length < 160, 'avvertimento troppo lungo');
+  // e comunque la sostituzione si fa
+  const dopo = replaceExercise(emptyCustom(), '04', 'calf-standing-deficit', 'bike-recovery');
+  ok(effectiveBlocks('04', dopo).map(b => b.exerciseId).includes('bike-recovery'), 'la scelta e\' stata bloccata');
+});
+
+t('qualunque esercizio del catalogo resta scegliibile: nessun filtro', () => {
+  const cand = candidatesFor('rdl-barbell');
+  eq(cand.length, Object.keys(EXERCISES).length - 1);
+  ok(cand[0].score >= cand[cand.length - 1].score, 'la lista non e\' ordinata');
+  ok(['rdl-single-leg', 'rdl-kickstand', 'good-morning'].includes(cand[0].id),
+    'in cima non c\'e\' una variante di stacco: ' + cand[0].id);
+});
+
+console.log('\n== PERSONALIZZAZIONE: RIMUOVERE E AGGIUNGERE ==');
+
+t('il braccio di ferro si toglie del tutto', () => {
+  const c = removeExercise(emptyCustom(), '05', 'armwrestling-work');
+  ok(!effectiveBlocks('05', c).map(b => b.exerciseId).includes('armwrestling-work'), 'e\' rimasto');
+});
+
+t('togliere il braccio di ferro accorcia la sessione', () => {
+  const i5 = ROTATION.findIndex(s => s.id === '05');
+  const base = buildSession(i5, []);
+  const c = removeExercise(emptyCustom(), '05', 'armwrestling-work');
+  const dopo = buildSession(i5, [], { custom: c });
+  eq(dopo.items.length, base.items.length - 1);
+  ok(dopo.estimatedMinutes < base.estimatedMinutes, 'la durata non e\' scesa');
+});
+
+t('il braccio di ferro si puo\' anche solo sostituire con il curl inverso', () => {
+  const c = replaceExercise(emptyCustom(), '05', 'armwrestling-work', 'reverse-curl');
+  ok(effectiveBlocks('05', c).map(b => b.exerciseId).includes('reverse-curl'));
+});
+
+t('non si puo\' svuotare uno slot per sbaglio senza accorgersene', () => {
+  let c = emptyCustom();
+  const slot = ROTATION.find(s => s.id === '03');
+  for (const b of slot.blocks) c = removeExercise(c, '03', b.exerciseId);
+  eq(effectiveBlocks('03', c).length, 0);
+  const i3 = ROTATION.findIndex(s => s.id === '03');
+  const s = buildSession(i3, [], { custom: c });
+  eq(s.items.length, 0);
+  ok(s.estimatedMinutes >= 0, 'una sessione vuota rompe la stima');
+});
+
+t('un esercizio aggiunto finisce in coda e viene allenato', () => {
+  const c = addExercise(emptyCustom(), '04', 'calf-seated-dumbbell');
+  const ids = effectiveBlocks('04', c).map(b => b.exerciseId);
+  eq(ids[ids.length - 1], 'calf-seated-dumbbell');
+  const i4 = ROTATION.findIndex(s => s.id === '04');
+  ok(buildSession(i4, [], { custom: c }).items.some(i => i.exerciseId === 'calf-seated-dumbbell'));
+});
+
+t('lo stesso esercizio non si aggiunge due volte', () => {
+  let c = addExercise(emptyCustom(), '04', 'calf-seated-dumbbell');
+  c = addExercise(c, '04', 'calf-seated-dumbbell');
+  eq(effectiveBlocks('04', c).filter(b => b.exerciseId === 'calf-seated-dumbbell').length, 1);
+});
+
+t('rimettere un esercizio tolto lo riporta al suo posto, non in fondo', () => {
+  let c = removeExercise(emptyCustom(), '04', 'rdl-barbell');
+  c = addExercise(c, '04', 'rdl-barbell');
+  eq(effectiveBlocks('04', c).map(b => b.exerciseId),
+    ROTATION.find(s => s.id === '04').blocks.map(b => b.exerciseId));
+  ok(!isCustomized(c, '04'), 'e\' rimasta una personalizzazione vuota');
+});
+
+console.log('\n== PERSONALIZZAZIONE: SERIE, RIPETIZIONI, RECUPERO ==');
+
+t('serie, forbice di ripetizioni e recupero si cambiano insieme', () => {
+  const c = setParams(emptyCustom(), 'rdl-barbell', { sets: 5, repRange: [4, 6], rest: 240 });
+  const p = effectiveExercise('rdl-barbell', c).prescription;
+  eq([p.sets, p.repRange, p.rest], [5, [4, 6], 240]);
+  const i4 = ROTATION.findIndex(s => s.id === '04');
+  eq(buildSession(i4, [], { custom: c }).items.find(i => i.exerciseId === 'rdl-barbell').sets, 5);
+});
+
+t('gli esercizi a tenuta espongono la tenuta, non una forbice di ripetizioni', () => {
+  const c = setParams(emptyCustom(), 'achilles-iso', { holdSeconds: 5, reps: 6 });
+  const p = effectiveExercise('achilles-iso', c).prescription;
+  eq([p.holdSeconds, p.reps], [5, 6]);
+});
+
+t('gli esercizi a distanza espongono i metri', () => {
+  const c = setParams(emptyCustom(), 'farmer-heavy', { distRange: [30, 30] });
+  eq(effectiveExercise('farmer-heavy', c).prescription.distRange, [30, 30]);
+  const i7 = ROTATION.findIndex(s => s.id === '07');
+  eq(buildSession(i7, [], { custom: c }).items.find(i => i.exerciseId === 'farmer-heavy').target.meters, 30);
+});
+
+t('un valore assurdo viene rifiutato senza rompere niente', () => {
+  const c = setParams(emptyCustom(), 'rdl-barbell', { sets: -3, repRange: [10, 2], rest: 'molto' });
+  ok(!c.params['rdl-barbell'], 'un valore non valido e\' stato salvato: ' + JSON.stringify(c.params));
+  eq(effectiveExercise('rdl-barbell', c).prescription.sets, EXERCISES['rdl-barbell'].prescription.sets);
+});
+
+console.log('\n== PERSONALIZZAZIONE: TORNARE INDIETRO ==');
+
+t('ripristinare uno slot lo riporta esattamente com\'era', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = removeExercise(c, '04', 'reverse-nordic');
+  c = setParams(c, 'split-squat', { sets: 9 });
+  c = resetSlot(c, '04');
+  eq(effectiveBlocks('04', c).map(b => b.exerciseId),
+    ROTATION.find(s => s.id === '04').blocks.map(b => b.exerciseId));
+  ok(!isCustomized(c, '04'), 'lo slot risulta ancora modificato');
+});
+
+t('ripristinare uno slot non tocca gli altri', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = removeExercise(c, '05', 'armwrestling-work');
+  c = resetSlot(c, '04');
+  ok(isCustomized(c, '05'), 'la modifica sullo slot 05 e\' sparita');
+});
+
+t('ripristinare tutto riporta al programma consigliato, slot per slot', () => {
+  let c = emptyCustom();
+  c = replaceExercise(c, '04', 'rdl-barbell', 'rdl-single-leg');
+  c = removeExercise(c, '05', 'armwrestling-work');
+  c = setParams(c, 'bike-recovery', { timeRange: [3600, 3600] });
+  c = resetAll();
+  ok(!isCustomized(c), 'qualcosa e\' sopravvissuto al ripristino');
+  for (let i = 0; i < ROTATION.length; i++) {
+    eq(buildSession(i, [], { custom: c }).items.map(x => x.exerciseId),
+      buildSession(i, []).items.map(x => x.exerciseId), 'slot ' + i + ': ');
+  }
+});
+
+t('l\'elenco delle modifiche dice davvero cosa e\' cambiato', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = removeExercise(c, '05', 'armwrestling-work');
+  c = addExercise(c, '04', 'calf-seated-dumbbell');
+  c = setParams(c, 'bike-recovery', { timeRange: [3600, 3600] });
+  const d = describeChanges(c);
+  eq(d.filter(x => x.tipo === 'sostituito').length, 1);
+  eq(d.filter(x => x.tipo === 'rimosso').length, 1);
+  eq(d.filter(x => x.tipo === 'aggiunto').length, 1);
+  eq(d.filter(x => x.tipo === 'parametri').length, 1);
+});
+
+console.log('\n== PERSONALIZZAZIONE: LO STORICO NON SI TOCCA ==');
+
+t('togliere un esercizio non cancella le serie gia\' registrate', () => {
+  const storico = [S({ id: 'h1', exerciseId: 'armwrestling-work', date: '2026-07-01', weightKg: 25, reps: 10 })];
+  const c = removeExercise(emptyCustom(), '05', 'armwrestling-work');
+  const exps = exposuresFor(storico, 'armwrestling-work');
+  eq(exps.length, 1, 'lo storico e\' cambiato: ');
+  eq(storico[0].exerciseId, 'armwrestling-work');
+  ok(!effectiveBlocks('05', c).map(b => b.exerciseId).includes('armwrestling-work'));
+});
+
+t('sostituire non rinomina il movimento nello storico', () => {
+  const storico = [S({ id: 'h2', exerciseId: 'rdl-barbell', date: '2026-07-01', weightKg: 80, reps: 8 })];
+  replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  eq(storico[0].exerciseId, 'rdl-barbell');
+  eq(exposuresFor(storico, 'rdl-single-leg').length, 0, 'lo storico e\' stato attribuito al nuovo esercizio: ');
+});
+
+t('il nuovo esercizio parte dalla sua base, non eredita il carico del vecchio', () => {
+  const storico = [S({ id: 'h3', exerciseId: 'rdl-barbell', date: '2026-07-01', weightKg: 100, reps: 8 })];
+  const c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  const i4 = ROTATION.findIndex(s => s.id === '04');
+  const it = buildSession(i4, storico, { custom: c }).items.find(x => x.exerciseId === 'rdl-single-leg');
+  eq(it.target.weightKg, EXERCISES['rdl-single-leg'].start.weightKg);
+});
+
+t('la schermata Polpacci segue la sostituzione invece di dire "mai registrato"', () => {
+  const storico = [S({ id: 'h4', exerciseId: 'calf-standing-bilateral', date: '2026-07-01', weightKg: 40, reps: 10 })];
+  const c = replaceExercise(emptyCustom(), '04', 'calf-standing-deficit', 'calf-standing-bilateral');
+  const r = A.calfSummary(storico, [], [], new Date('2026-07-05'), c);
+  eq(r.heavy.length, 1, 'la riga del lavoro pesante e\' vuota: ');
+});
+
+t('la schermata Presa perde la qualita\' che hai tolto, non i dati', () => {
+  const storico = [S({ id: 'h5', exerciseId: 'armwrestling-work', date: '2026-07-01', weightKg: 25, reps: 10 })];
+  const c = removeExercise(emptyCustom(), '05', 'armwrestling-work');
+  const r = A.gripSummary(storico, [], [], new Date('2026-07-05'), c);
+  ok(!r.qualities.some(q => q.exerciseId === 'armwrestling-work'), 'la qualita\' e\' ancora elencata');
+  eq(storico.length, 1, 'lo storico e\' stato toccato: ');
+});
+
+console.log('\n== PERSONALIZZAZIONE: DATI SPORCHI E VERSIONI ==');
+
+t('un file di personalizzazioni assente parte dal programma consigliato', () => {
+  eq(normalizeCustom(null), emptyCustom());
+  eq(normalizeCustom(undefined), emptyCustom());
+  eq(normalizeCustom('spazzatura'), emptyCustom());
+});
+
+t('un esercizio sparito dal catalogo viene ignorato, non fa esplodere l\'app', () => {
+  const c = normalizeCustom({
+    version: 1, updatedAt: null,
+    params: { 'esercizio-che-non-esiste': { sets: 3 }, 'rdl-barbell': { sets: 5 } },
+    slots: { '04': { replace: { 'rdl-barbell': 'boh' }, removed: ['nemmeno-questo'], added: [] },
+      'slot-inventato': { removed: ['rdl-barbell'] } }
+  });
+  eq(Object.keys(c.params), ['rdl-barbell']);
+  eq(Object.keys(c.slots), []);
+  eq(effectiveBlocks('04', c).map(b => b.exerciseId),
+    ROTATION.find(s => s.id === '04').blocks.map(b => b.exerciseId));
+});
+
+t('un backup di una versione futura non blocca l\'app', () => {
+  const c = normalizeCustom({ version: 99, params: { 'rdl-barbell': { sets: 4 } }, slots: {} });
+  eq(c.version, 1);
+  eq(effectiveExercise('rdl-barbell', c).prescription.sets, 4);
+});
+
+t('le personalizzazioni sopravvivono a un giro completo di export e import', () => {
+  let c = replaceExercise(emptyCustom(), '04', 'rdl-barbell', 'rdl-single-leg');
+  c = setParams(c, 'bike-recovery', { timeRange: [1800, 1800] });
+  const roundtrip = normalizeCustom(JSON.parse(JSON.stringify(c)));
+  eq(effectiveBlocks('04', roundtrip).map(b => b.exerciseId), effectiveBlocks('04', c).map(b => b.exerciseId));
+  eq(effectiveExercise('bike-recovery', roundtrip).prescription.timeRange, [1800, 1800]);
 });
 
 console.log(`\n----------------------------------------`);

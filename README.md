@@ -1,6 +1,6 @@
 # DISCOBOLO
 
-**Human Performance System** — v1.1.0
+**Human Performance System** — v1.2.0
 
 Un sistema di allenamento personale e il software che lo rende usabile davvero.
 Rotazione a sette slot con specializzazione su **polpacci** e **presa**.
@@ -55,6 +55,10 @@ Prossima sessione, durata prevista, priorità, un pulsante enorme.
 - **Offline davvero.** Dopo l'installazione non fa nessuna richiesta di rete.
 - **Export completo.** JSON per il backup, CSV per analizzarli altrove.
   Import di un vecchio export HEVY compreso.
+- **L'allenamento lo decidi tu.** Ogni esercizio si modifica, si sostituisce o
+  si toglie dall'app: serie, ripetizioni, durata, recupero, distanza.
+  Il programma consigliato resta lì sotto e si può ripristinare in due tocchi.
+  Quello che hai già fatto non viene mai riscritto.
 
 ---
 
@@ -94,6 +98,8 @@ DISCOBOLO/
 ├── icons/                  facoltativo: 64, 192, 512, maskable, apple-touch
 ├── src/                    i sorgenti leggibili, da cui si costruisce index.html
 │   ├── program.js          esercizi e rotazione — DATI, non codice
+│   ├── alternatives.js     le alternative sostituibili — DATI
+│   ├── customization.js    le tue modifiche sopra il consiglio — puro
 │   ├── training-engine.js  progressione e guardrail — puro, testabile
 │   ├── analytics.js        volumi e tendenze — puro
 │   ├── db.js               IndexedDB, migrazioni, backup
@@ -130,12 +136,12 @@ nessuna build da eseguire per usarlo: `index.html` è già costruito e versionat
 ## Test
 
 ```bash
-node tests/engine.test.mjs     # 79 test di motore e analitiche — nessuna dipendenza
+node tests/engine.test.mjs     # 120 test di motore, analitiche e personalizzazione
 ```
 
 ```bash
 npm install playwright          # solo per i test nel browser
-node tests/browser.test.mjs     # 101 test di integrazione
+node tests/browser.test.mjs     # 130 test di integrazione
 ```
 
 Fra questi, quattro riproducono di proposito il guasto visto su iPhone: servono
@@ -170,9 +176,20 @@ Se Chromium è già installato sulla macchina, indicalo con la variabile
 
 ## Modificare il programma
 
-Tutto il programma è in `src/program.js`, in forma dichiarativa.
-Cambiare un range di ripetizioni, un incremento di carico o l'ordine della
-rotazione significa modificare quel file e rilanciare `node build.mjs`.
+**Dall'app, senza toccare niente:** in home, sotto «Inizia», c'è **Modifica
+allenamento**. Da lì, per ogni esercizio: *Modifica* (serie, ripetizioni,
+durata, recupero, distanza), *Sostituisci* (con un elenco ordinato dal più
+simile, e una riga che dice cosa cambia), *Rimuovi*. Si aggiungono esercizi, si
+ripristina un singolo slot o tutto il programma. Ogni azione si annulla con un
+tocco, e **gli allenamenti già registrati non vengono mai riscritti**.
+
+La regola è una sola: la scienza guida, non blocca. L'app dice in una riga cosa
+comporta la scelta, poi la scelta è tua.
+
+**Dal codice**, se vuoi cambiare il punto di partenza per tutti: il programma
+consigliato è in `src/program.js` e il catalogo delle alternative in
+`src/alternatives.js`, entrambi in forma dichiarativa. Modificarli richiede di
+rilanciare `node build.mjs`.
 
 I test di integrità controllano da soli che ogni slot punti a esercizi
 esistenti, che nessun esercizio resti orfano, che ogni esercizio su una regione

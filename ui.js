@@ -6,6 +6,11 @@
 
 import { EXERCISES, ROTATION, REGIONS, TEST_BATTERY } from './program.js';
 import * as A from './analytics.js';
+import {
+  effectiveExercise, effectiveBlocks, isCustomized, candidatesFor, compatibility,
+  describeChanges, setParams, replaceExercise, removeExercise, addExercise,
+  resetSlot, resetAll
+} from './customization.js';
 
 /* --- micro-helper di costruzione ------------------------------------------ */
 
@@ -145,6 +150,11 @@ export function renderHome(ctx) {  // eslint-disable-line complexity
       text: resuming ? 'Riprendi' : 'Inizia' }),
     resuming ? el('div', { class: 'tiny', style: 'margin-top:8px;text-align:center',
       text: 'Sessione già aperta: riprendi da dove eri.' }) : null,
+    // La modifica sta qui, accanto a quello che stai per fare: e' il momento
+    // in cui uno guarda la lista e pensa "questo oggi non lo faccio".
+    el('button', { class: 'btn-ghost btn-block', type: 'button', style: 'margin-top:10px',
+      onclick: () => onGoto('#/modifica'),
+      text: slot.customized ? 'Modifica allenamento · modificato da te' : 'Modifica allenamento' }),
     el('div', { class: 'rotation-strip', 'aria-hidden': 'true' },
       ROTATION.map((s, i) => el('div', {
         class: 'dot' + (s.id === slot.id ? ' now' : (i < ctx.plan.rotationIndex ? ' done' : '')),
@@ -166,7 +176,7 @@ export function renderHome(ctx) {  // eslint-disable-line complexity
     title: 'Polpacci', onClick: () => onGoto('#/polpacci'),
     value: fmt(calf.weeklySets), unit: 'serie/sett.',
     detail: dosageLabel(calf.weeklySets, calf.target),
-    series: A.stepSeries(EXERCISES['calf-standing-deficit'], calf.heavy),
+    series: A.stepSeries(calf.heavyExercise || EXERCISES['calf-standing-deficit'], calf.heavy),
     trend: calf.performanceTrend
   }));
   grid.appendChild(focusCard({
@@ -880,5 +890,345 @@ export function renderDiscobolo({ caps, cons, profile }) {
       'Il tuo storico dice che la costanza, non il programma, è la variabile che ha oscillato di più. Due sessioni a settimana per un anno battono quattro per un mese.' })
   ]));
 
+  return root;
+}
+
+/* =============================================================================
+   MODIFICA ALLENAMENTO
+   La scienza guida, non blocca. Qui si vede il programma consigliato, si
+   cambia quello che si vuole cambiare, e l'app dice in una riga cosa comporta.
+   Dopo l'avvertimento decide chi si allena. Nessun muro, nessuna conferma da
+   firmare: ogni azione si annulla con un tocco.
+   ========================================================================== */
+
+/** Toast con una via d'uscita: serve a togliere le conferme preventive. */
+export function toastUndo(msg, onUndo, ms = 6000) {
+  const old = document.querySelector('.toast:not(#upd-banner)'); if (old) old.remove();
+  const t = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, [
+    el('span', { text: msg }),
+    el('button', {
+      type: 'button', class: 'toast-undo', text: 'Annulla',
+      onclick: () => { t.remove(); onUndo(); }
+    })
+  ]);
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+/** Riga di riepilogo della prescrizione, con i valori davvero in vigore. */
+export function prescriptionText(ex) {
+  const p = ex.prescription, bits = [];
+  if (p.sets != null) bits.push(p.sets + (p.sets === 1 ? ' serie' : ' serie'));
+  if (p.repRange) bits.push(`${p.repRange[0]}–${p.repRange[1]} rip`);
+  else if (p.reps != null) bits.push(`${p.reps} × ${p.holdSeconds != null ? p.holdSeconds + 's' : 'rip'}`);
+  if (p.timeRange) {
+    bits.push(p.timeRange[0] === p.timeRange[1]
+      ? A.formatSeconds(p.timeRange[0])
+      : `${A.formatSeconds(p.timeRange[0])}–${A.formatSeconds(p.timeRange[1])}`);
+  }
+  if (p.distRange) {
+    bits.push(p.distRange[0] === p.distRange[1] ? `${p.distRange[0]} m` : `${p.distRange[0]}–${p.distRange[1]} m`);
+  }
+  if (p.rest) bits.push('rec ' + A.formatSeconds(p.rest));
+  return bits.join(' · ');
+}
+
+/** Quali campi ha senso mostrare per QUESTO esercizio, e in che unità. */
+function campiDi(ex) {
+  const p = ex.prescription, out = [];
+  if (p.sets != null) out.push({ key: 'sets', label: 'Serie', kind: 'int', min: 1, max: 12 });
+  if (p.repRange) out.push({ key: 'repRange', label: 'Ripetizioni', kind: 'range', min: 1, max: 200 });
+  else if (p.reps != null) out.push({ key: 'reps', label: 'Ripetizioni per serie', kind: 'int', min: 1, max: 200 });
+  if (p.holdSeconds != null) out.push({ key: 'holdSeconds', label: 'Tenuta (secondi)', kind: 'int', min: 1, max: 120 });
+  if (p.timeRange) {
+    const inMinuti = p.timeRange[1] >= 300;
+    out.push({
+      key: 'timeRange', kind: 'range', scale: inMinuti ? 60 : 1,
+      label: inMinuti ? 'Durata (minuti)' : 'Durata (secondi)',
+      min: 1, max: inMinuti ? 180 : 600,
+      chips: inMinuti ? [20, 30, 40, 60] : null
+    });
+  }
+  if (p.distRange) out.push({ key: 'distRange', label: 'Distanza (metri)', kind: 'range', min: 5, max: 3000 });
+  out.push({ key: 'rest', label: 'Recupero (secondi)', kind: 'int', min: 0, max: 600 });
+  return out;
+}
+
+function numInput(value, { min, max }) {
+  return el('input', {
+    type: 'number', inputmode: 'numeric', class: 'num',
+    min: String(min), max: String(max), step: '1', value: String(value)
+  });
+}
+
+const LIVELLO = {
+  mantiene: { label: 'Stessa funzione', cls: 'pill-verde' },
+  compatibile: { label: 'Compatibile', cls: 'pill-ocra' },
+  diverso: { label: 'Cambia obiettivo', cls: 'pill-sanguigna' }
+};
+
+/**
+ * ctx = { custom, slotId, save(next) → Promise<custom>, onSelectSlot(id), onBack() }
+ * `save` scrive su database e restituisce le personalizzazioni salvate.
+ */
+export function renderCustomize(ctx) {
+  let custom = ctx.custom;
+  let slotId = ctx.slotId || ROTATION[0].id;
+  let aperto = null;              // { id, tipo: 'params'|'sostituisci' } oppure { tipo: 'aggiungi' }
+  const root = el('div');
+
+  async function applica(next, msg) {
+    const prima = custom;
+    custom = await ctx.save(next);
+    aperto = null;
+    disegna();
+    if (msg) toastUndo(msg, async () => { custom = await ctx.save(prima); disegna(); });
+  }
+
+  /* --- pannello: parametri ------------------------------------------------ */
+  function pannelloParametri(ex) {
+    const campi = campiDi(ex);
+    const inputs = {};
+    const box = el('div', { class: 'edit-panel' });
+
+    for (const c of campi) {
+      const s = c.scale || 1;
+      const v = ex.prescription[c.key];
+      const riga = el('div', { class: 'edit-field' }, [el('label', { class: 'label', text: c.label })]);
+      if (c.kind === 'range') {
+        const a = numInput(Math.round((v ? v[0] : c.min) / s), c);
+        const b = numInput(Math.round((v ? v[1] : c.min) / s), c);
+        inputs[c.key] = { a, b, scale: s, kind: 'range' };
+        riga.appendChild(el('div', { class: 'edit-pair' }, [
+          el('span', { class: 'tiny', text: 'da' }), a,
+          el('span', { class: 'tiny', text: 'a' }), b
+        ]));
+        if (c.chips) {
+          riga.appendChild(el('div', { class: 'chips', style: 'margin-top:8px' }, c.chips.map(n =>
+            el('button', {
+              class: 'chip', type: 'button', text: n + ' min',
+              onclick: () => { a.value = String(n); b.value = String(n); }
+            }))));
+        }
+      } else {
+        const a = numInput(v != null ? v : 0, c);
+        inputs[c.key] = { a, scale: s, kind: 'int' };
+        riga.appendChild(a);
+      }
+      box.appendChild(riga);
+    }
+
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-top:10px',
+      text: 'Se metti lo stesso valore in «da» e «a», la durata resta fissa e la progressione automatica si ferma su questo esercizio. È una scelta legittima: da lì in poi decidi tu quando aumentare.' }));
+
+    box.appendChild(el('div', { class: 'btn-row', style: 'margin-top:14px' }, [
+      el('button', { type: 'button', text: 'Annulla', onclick: () => { aperto = null; disegna(); } }),
+      el('button', { type: 'button', class: 'btn-primary', text: 'Salva', onclick: async () => {
+        const params = {};
+        for (const [k, i] of Object.entries(inputs)) {
+          if (i.kind === 'range') {
+            const lo = Number(i.a.value) * i.scale, hi = Number(i.b.value) * i.scale;
+            if (Number.isFinite(lo) && Number.isFinite(hi) && lo > 0) params[k] = [lo, Math.max(lo, hi)];
+          } else {
+            const n = Number(i.a.value) * i.scale;
+            if (Number.isFinite(n) && n >= 0) params[k] = n;
+          }
+        }
+        await applica(setParams(custom, ex.id, params), `${ex.short}: parametri aggiornati.`);
+      } })
+    ]));
+
+    if (custom.params && custom.params[ex.id]) {
+      box.appendChild(el('button', {
+        type: 'button', class: 'btn-ghost btn-block', style: 'margin-top:8px',
+        text: 'Riporta ai valori consigliati',
+        onclick: async () => {
+          await applica(setParams(custom, ex.id, {}), `${ex.short}: tornato ai valori consigliati.`);
+        }
+      }));
+    }
+    return box;
+  }
+
+  /* --- pannello: sostituzione --------------------------------------------- */
+  function pannelloSostituisci(ex, presenti) {
+    let tutti = false;
+    const box = el('div', { class: 'edit-panel' });
+    const lista = el('div');
+
+    function riempi() {
+      clear(lista);
+      const cand = candidatesFor(ex.id, { excludeIds: presenti });
+      const mostrati = tutti ? cand : cand.filter(c => c.level !== 'diverso').slice(0, 8);
+      const finali = mostrati.length ? mostrati : cand.slice(0, 8);
+      for (const c of finali) {
+        const L = LIVELLO[c.level];
+        lista.appendChild(el('button', { class: 'alt-row', type: 'button', onclick: async () => {
+          await applica(replaceExercise(custom, slotId, ex.id, c.id),
+            c.level === 'mantiene' ? `${c.exercise.short} al posto di ${ex.short}.` : c.note);
+        } }, [
+          el('div', { class: 'alt-head' }, [
+            el('span', { class: 'strong', text: c.exercise.name }),
+            el('span', { class: 'pill ' + L.cls, text: L.label })
+          ]),
+          el('div', { class: 'tiny', text: c.note }),
+          el('div', { class: 'tiny', text: prescriptionText(c.exercise) })
+        ]));
+      }
+      if (!tutti) {
+        lista.appendChild(el('button', {
+          type: 'button', class: 'btn-ghost btn-block', style: 'margin-top:10px',
+          text: 'Mostra tutti gli esercizi',
+          onclick: () => { tutti = true; riempi(); }
+        }));
+      }
+    }
+    riempi();
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-bottom:10px',
+      text: 'In cima le scelte più vicine a quello che fai ora. Puoi scegliere qualunque esercizio: quello che cambia te lo dico in una riga, poi decidi tu.' }));
+    box.appendChild(lista);
+    box.appendChild(el('button', { type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Chiudi', onclick: () => { aperto = null; disegna(); } }));
+    return box;
+  }
+
+  /* --- pannello: aggiunta -------------------------------------------------- */
+  function pannelloAggiungi(presenti) {
+    const box = el('div', { class: 'edit-panel' });
+    // ordinati per vicinanza a quello che c'è già nello slot
+    const punteggio = new Map();
+    for (const id of Object.keys(EXERCISES)) {
+      if (presenti.includes(id)) continue;
+      let best = 0;
+      for (const p of presenti) best = Math.max(best, compatibility(p, id).score);
+      punteggio.set(id, best);
+    }
+    const ordinati = [...punteggio.entries()].sort((a, b) => b[1] - a[1]
+      || EXERCISES[a[0]].name.localeCompare(EXERCISES[b[0]].name, 'it'));
+
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-bottom:10px',
+      text: 'Va in fondo alla sessione. Ricorda che allunga la durata prevista.' }));
+    for (const [id] of ordinati.slice(0, 40)) {
+      const ex = EXERCISES[id];
+      box.appendChild(el('button', { class: 'alt-row', type: 'button', onclick: async () => {
+        await applica(addExercise(custom, slotId, id), `${ex.short} aggiunto.`);
+      } }, [
+        el('div', { class: 'alt-head' }, [el('span', { class: 'strong', text: ex.name })]),
+        el('div', { class: 'tiny', text: prescriptionText(ex) })
+      ]));
+    }
+    box.appendChild(el('button', { type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Chiudi', onclick: () => { aperto = null; disegna(); } }));
+    return box;
+  }
+
+  /* --- disegno ------------------------------------------------------------- */
+  function disegna() {
+    clear(root);
+    const slot = ROTATION.find(s => s.id === slotId);
+    const blocks = effectiveBlocks(slotId, custom);
+    const presenti = blocks.map(b => b.exerciseId);
+
+    root.appendChild(el('section', { class: 'card' }, [
+      el('div', { class: 'label', text: 'Il tuo allenamento' }),
+      el('div', { class: 'tiny', style: 'margin:6px 0 12px',
+        text: 'Quello che vedi è il programma consigliato. Da qui puoi cambiare tutto: quello che cambi vale da adesso in avanti, gli allenamenti già fatti restano come li hai fatti.' }),
+      el('div', { class: 'chips' }, ROTATION.map(s => el('button', {
+        class: 'chip', type: 'button', 'aria-pressed': String(s.id === slotId),
+        text: s.id + (isCustomized(custom, s.id) ? ' •' : ''),
+        onclick: () => { slotId = s.id; aperto = null; if (ctx.onSelectSlot) ctx.onSelectSlot(s.id); disegna(); }
+      })))
+    ]));
+
+    const testa = el('section', { class: 'card' }, [
+      el('h2', { style: 'margin:0;font-size:22px', text: `${slot.id} · ${slot.title}` }),
+      el('div', { class: 'tiny', style: 'margin-top:4px',
+        text: `${blocks.length} esercizi${isCustomized(custom, slotId) ? ' · modificato da te' : ' · come consigliato'}` })
+    ]);
+    root.appendChild(testa);
+
+    for (const b of blocks) {
+      const ex = effectiveExercise(b.exerciseId, custom);
+      if (!ex) continue;
+      const badges = [];
+      if (b.replacedFrom) badges.push(['pill-ocra', 'sostituito']);
+      if (b.added) badges.push(['pill-verde', 'aggiunto']);
+      if (ex.customized) badges.push(['pill-ink', 'parametri tuoi']);
+
+      const card = el('section', { class: 'card ex-edit' }, [
+        el('div', { class: 'alt-head' }, [
+          el('span', { class: 'strong', text: ex.name }),
+          ...badges.map(([cls, t]) => el('span', { class: 'pill ' + cls, text: t }))
+        ]),
+        el('div', { class: 'tiny', style: 'margin-top:4px', text: prescriptionText(ex) }),
+        b.replacedFrom ? el('div', { class: 'tiny', style: 'margin-top:3px',
+          text: `al posto di ${EXERCISES[b.replacedFrom] ? EXERCISES[b.replacedFrom].short : b.replacedFrom}` }) : null,
+        el('div', { class: 'edit-actions' }, [
+          el('button', { type: 'button', text: 'Modifica',
+            'aria-expanded': String(!!(aperto && aperto.id === ex.id && aperto.tipo === 'params')),
+            onclick: () => { aperto = (aperto && aperto.id === ex.id && aperto.tipo === 'params') ? null : { id: ex.id, tipo: 'params' }; disegna(); } }),
+          el('button', { type: 'button', text: 'Sostituisci',
+            onclick: () => { aperto = (aperto && aperto.id === ex.id && aperto.tipo === 'sostituisci') ? null : { id: ex.id, tipo: 'sostituisci' }; disegna(); } }),
+          el('button', { type: 'button', class: 'btn-ghost', text: 'Rimuovi', onclick: async () => {
+            await applica(removeExercise(custom, slotId, ex.id), `${ex.short} tolto da ${slot.id}.`);
+          } })
+        ])
+      ]);
+      if (aperto && aperto.id === ex.id && aperto.tipo === 'params') card.appendChild(pannelloParametri(ex));
+      if (aperto && aperto.id === ex.id && aperto.tipo === 'sostituisci') card.appendChild(pannelloSostituisci(ex, presenti));
+      root.appendChild(card);
+    }
+
+    const aggiungi = el('section', { class: 'card' }, [
+      el('button', { type: 'button', class: 'btn-block', text: '+ Aggiungi un esercizio',
+        onclick: () => { aperto = (aperto && aperto.tipo === 'aggiungi') ? null : { tipo: 'aggiungi' }; disegna(); } })
+    ]);
+    if (aperto && aperto.tipo === 'aggiungi') aggiungi.appendChild(pannelloAggiungi(presenti));
+    root.appendChild(aggiungi);
+
+    /* ripristini */
+    const cambi = describeChanges(custom);
+    const rip = el('section', { class: 'card' }, [el('div', { class: 'label', text: 'Tornare indietro' })]);
+    if (isCustomized(custom, slotId)) {
+      rip.appendChild(el('button', {
+        type: 'button', class: 'btn-block', style: 'margin-top:10px',
+        text: `Ripristina ${slot.id} come consigliato`,
+        onclick: async () => {
+          await applica(resetSlot(custom, slotId), `${slot.id} tornato al programma consigliato.`);
+        }
+      }));
+    }
+    if (cambi.length) {
+      rip.appendChild(el('div', { class: 'tiny', style: 'margin-top:12px',
+        text: `Modifiche attive in tutto il programma: ${cambi.length}.` }));
+      rip.appendChild(el('ul', { class: 'cues' }, cambi.slice(0, 12).map(c =>
+        el('li', { text: `${c.slotId ? c.slotId + ' · ' : ''}${c.tipo}: ${c.testo}` }))));
+      rip.appendChild(el('button', {
+        type: 'button', class: 'btn-danger btn-block', style: 'margin-top:12px',
+        text: 'Ripristina TUTTO l\'allenamento originale',
+        onclick: async () => {
+          const ok = await confirmDialog({
+            title: 'Ripristinare tutto?',
+            body: [`Perdi ${cambi.length} modifiche e torni al programma consigliato.`,
+              'Gli allenamenti già registrati non vengono toccati: restano esattamente come li hai fatti.'],
+            confirmText: 'Ripristina', danger: true
+          });
+          if (!ok) return;
+          await applica(resetAll(), 'Tornato al programma consigliato.');
+        }
+      }));
+    } else {
+      rip.appendChild(el('div', { class: 'tiny', style: 'margin-top:8px',
+        text: 'Non hai ancora cambiato niente: stai seguendo il programma consigliato.' }));
+    }
+    root.appendChild(rip);
+
+    root.appendChild(el('button', {
+      type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Torna a Oggi', onclick: () => ctx.onBack && ctx.onBack()
+    }));
+  }
+
+  disegna();
   return root;
 }

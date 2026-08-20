@@ -8,7 +8,9 @@
    Descrizione discorsiva del programma: docs/PROGRAM.md
    ========================================================================== */
 
-export const PROGRAM_VERSION = '1.0.0';
+import { ALTERNATIVES } from './alternatives.js';
+
+export const PROGRAM_VERSION = '1.2.0';
 
 /* -----------------------------------------------------------------------------
    METRICHE
@@ -43,7 +45,7 @@ export const REGIONS = [
      'distance' distanza: +distStep fino al tetto, poi +loadStep e reset
      'fixed'    nessuna progressione numerica: qualità di esecuzione
    -------------------------------------------------------------------------- */
-export const EXERCISES = {
+const BASE_EXERCISES = {
 
   /* ====================== POLPACCI (specializzazione) ===================== */
 
@@ -53,6 +55,7 @@ export const EXERCISES = {
     short: 'Calf su rialzo',
     why: 'Gastrocnemio a lunghezza massima. In piedi (ginocchio esteso) e con pausa in allungamento: è la variante con la crescita più documentata.',
     focus: 'calf', quality: 'gastrocnemio',
+    pattern: 'calf-straight', equipment: ['manubri','rialzo'],
     regions: ['achille', 'polpaccio'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -76,6 +79,7 @@ export const EXERCISES = {
     short: 'Calf seduto',
     why: 'Ginocchio flesso: il gastrocnemio si accorcia e il soleo diventa il motore. È l\'unico slot che allena davvero il soleo.',
     focus: 'calf', quality: 'soleo',
+    pattern: 'calf-bent', equipment: ['bilanciere','panca','dischi'],
     regions: ['achille', 'polpaccio', 'ginocchio'],
     unilateral: false,
     metrics: ['weightKg', 'reps'],
@@ -99,6 +103,7 @@ export const EXERCISES = {
     short: 'Calf metabolico',
     why: 'Serie lunghe vicino al cedimento: aggiunge volume al polpaccio senza aggiungere carico al tendine già caricato nello slot 04.',
     focus: 'calf', quality: 'gastrocnemio',
+    pattern: 'calf-straight', equipment: ['corpo-libero'],
     regions: ['achille', 'polpaccio'],
     unilateral: true,
     metrics: ['reps'],
@@ -121,6 +126,7 @@ export const EXERCISES = {
     short: 'Isometrie Achille',
     why: 'Il tendine si adatta a tensioni alte mantenute qualche secondo, non al volume. Protocollo brevissimo: circa 1 minuto di tensione utile per lato.',
     focus: 'calf', quality: 'tendine',
+    pattern: 'tendon-iso', equipment: ['manubri','corpo-libero'],
     regions: ['achille'],
     unilateral: true,
     metrics: ['weightKg', 'seconds'],
@@ -144,6 +150,7 @@ export const EXERCISES = {
     short: 'Tibiali',
     why: 'Bilancia la caviglia rispetto al lavoro di polpaccio e corsa. Evidenza diretta limitata, costo quasi nullo, tolleranza alta.',
     focus: 'calf', quality: 'tibiale',
+    pattern: 'ankle-dorsi', equipment: ['muro','corpo-libero'],
     regions: ['ginocchio'],
     unilateral: false,
     metrics: ['reps'],
@@ -166,6 +173,7 @@ export const EXERCISES = {
     short: 'Dead Hang',
     why: 'Presa di sostegno pura, la qualità che stavi perdendo da dicembre. Isometrica: si allena isometricamente.',
     focus: 'grip', quality: 'sostegno',
+    pattern: 'grip-support', equipment: ['sbarra','cintura'],
     regions: ['dita', 'gomito', 'spalla'],
     unilateral: false,
     metrics: ['weightKg', 'seconds'],
@@ -187,6 +195,7 @@ export const EXERCISES = {
     short: 'Pinch',
     why: 'La presa a pizzico (dita contro pollice) non viene allenata da nessun altro esercizio del programma. È la qualità più scoperta.',
     focus: 'grip', quality: 'pinch',
+    pattern: 'grip-pinch', equipment: ['dischi'],
     regions: ['dita', 'polso'],
     unilateral: true,
     metrics: ['weightKg', 'seconds'],
@@ -209,6 +218,7 @@ export const EXERCISES = {
     short: 'Farmer pesante',
     why: 'Recupera l\'estremo pesante della presa di sostegno, che avevi fino a dicembre e che i carry da 20 kg x 400 m non allenano più.',
     focus: 'grip', quality: 'sostegno',
+    pattern: 'carry', equipment: ['manubri','kettlebell'],
     regions: ['dita', 'gomito', 'schiena'],
     unilateral: false,
     metrics: ['weightKg', 'meters'],
@@ -231,6 +241,7 @@ export const EXERCISES = {
     short: 'Farmer lungo',
     why: 'Resistenza di presa e capacità di lavoro. Qualità diversa dalla forza di presa: entrambe servono, ma non si sostituiscono.',
     focus: 'grip', quality: 'resistenza',
+    pattern: 'carry', equipment: ['manubri','kettlebell'],
     regions: ['dita', 'gomito'],
     unilateral: false,
     metrics: ['weightKg', 'meters'],
@@ -251,6 +262,7 @@ export const EXERCISES = {
     short: 'Estensori polso',
     why: 'Contrappeso agli altri quattro esercizi di presa, che caricano tutti il lato flessorio. È il lato del gomito che protesta per primo quando il volume di presa sale.',
     focus: 'grip', quality: 'estensori/supinazione',
+    pattern: 'grip-wrist-ext', equipment: ['manubri'],
     regions: ['gomito', 'polso'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -274,6 +286,7 @@ export const EXERCISES = {
     short: 'Arm wrestling',
     why: 'Pronazione, flessione di polso e chiusura delle dita sotto tensione: l\'unico esercizio del programma che allena il polso in rotazione. Fermo da febbraio.',
     focus: 'grip', quality: 'polso/pronazione',
+    pattern: 'grip-wrist-flex', equipment: ['manubri','panca'],
     regions: ['polso', 'gomito'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -295,7 +308,8 @@ export const EXERCISES = {
   'dip-weighted': {
     id: 'dip-weighted', name: 'Dip zavorrati', short: 'Dip',
     why: 'La tua spinta più forte. Un\'esposizione pesante per rotazione basta a mantenerla e a farla salire.',
-    focus: 'strength', quality: 'spinta', regions: ['spalla', 'gomito'], unilateral: false,
+    focus: 'strength', quality: 'spinta',
+    pattern: 'push-vert', equipment: ['parallele','cintura'], regions: ['spalla', 'gomito'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [4, 6], rir: [1, 2], rest: 180, tempo: 'discesa controllata, ROM pieno' },
     progression: { type: 'double', loadStep: 2, unit: 'kg' },
@@ -308,7 +322,8 @@ export const EXERCISES = {
   'chinup-weighted': {
     id: 'chinup-weighted', name: 'Trazione supina', short: 'Trazione',
     why: 'Tirata verticale + carico sulla presa a corpo pieno. Ricostruiamo il ROM completo prima di rimettere zavorra.',
-    focus: 'strength', quality: 'tirata', regions: ['gomito', 'spalla', 'dita'], unilateral: false,
+    focus: 'strength', quality: 'tirata',
+    pattern: 'pull-vert', equipment: ['sbarra','cintura'], regions: ['gomito', 'spalla', 'dita'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [6, 10], rir: [1, 2], rest: 180, tempo: 'braccia distese in basso ogni ripetizione' },
     progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
@@ -321,7 +336,8 @@ export const EXERCISES = {
   'rdl-barbell': {
     id: 'rdl-barbell', name: 'Stacco Rumeno con bilanciere', short: 'RDL',
     why: 'La tua catena posteriore è l\'area più allenata e più progressiva: un\'esposizione per rotazione la mantiene senza costare recupero.',
-    focus: 'strength', quality: 'hinge', regions: ['schiena', 'ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'hinge',
+    pattern: 'hinge', equipment: ['bilanciere'], regions: ['schiena', 'ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [6, 10], rir: [2, 3], rest: 180, tempo: '3s in discesa' },
     progression: { type: 'double', loadStep: 2, unit: 'kg' },
@@ -334,7 +350,8 @@ export const EXERCISES = {
   'split-squat': {
     id: 'split-squat', name: 'Split Squat con manubri', short: 'Split Squat',
     why: 'Forza monopodalica e controllo del ginocchio a ROM ampio, senza il costo sistemico dello squat pesante.',
-    focus: 'strength', quality: 'monopodalico', regions: ['ginocchio'], unilateral: true,
+    focus: 'strength', quality: 'monopodalico',
+    pattern: 'lunge', equipment: ['manubri'], regions: ['ginocchio'], unilateral: true,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 120, tempo: 'discesa 3s, ROM il più profondo che controlli' },
     progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
@@ -347,7 +364,8 @@ export const EXERCISES = {
   'reverse-nordic': {
     id: 'reverse-nordic', name: 'Reverse Nordic', short: 'Reverse Nordic',
     why: 'Quadricipite a lunghezza estrema e tolleranza del ginocchio in flessione caricata. Corpo libero, costo zero.',
-    focus: 'strength', quality: 'quadricipite', regions: ['ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'quadricipite',
+    pattern: 'knee-ext', equipment: ['corpo-libero'], regions: ['ginocchio'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [5, 10], rir: [2, 3], rest: 90, tempo: 'discesa 4s, risalita controllata' },
     progression: { type: 'reps', repStep: 1, unit: 'reps' },
@@ -360,7 +378,8 @@ export const EXERCISES = {
   'kb-swing': {
     id: 'kb-swing', name: 'Kettlebell Swing', short: 'KB Swing',
     why: 'Potenza dell\'anca e condizionamento in un solo gesto. Con un solo kettlebell la progressione è per ripetizioni e densita\'.',
-    focus: 'strength', quality: 'potenza', regions: ['schiena'], unilateral: false,
+    focus: 'strength', quality: 'potenza',
+    pattern: 'hip-power', equipment: ['kettlebell'], regions: ['schiena'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [20, 30], rir: [2, 3], rest: 90, tempo: 'esplosivo in salita, respiro alla chiusura' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -373,7 +392,8 @@ export const EXERCISES = {
   'goblet-squat': {
     id: 'goblet-squat', name: 'Goblet Squat', short: 'Goblet',
     why: 'Accosciata profonda a carico basso: mantiene il pattern di squat e la mobilità di caviglia senza affaticare.',
-    focus: 'strength', quality: 'squat', regions: ['ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'squat',
+    pattern: 'squat', equipment: ['kettlebell'], regions: ['ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [15, 25], rir: [2, 3], rest: 90, tempo: 'pausa 1s in basso' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -385,7 +405,8 @@ export const EXERCISES = {
   'sled-drag-push': {
     id: 'sled-drag-push', name: 'Slitta: trascinamento indietro + spinta', short: 'Slitta',
     why: 'Lavoro concentrico quasi puro: carica ginocchia e motore senza generare indolenzimento. Ideale con poco sonno.',
-    focus: 'endurance', quality: 'motore', regions: ['ginocchio'], unilateral: false,
+    focus: 'endurance', quality: 'motore',
+    pattern: 'sled', equipment: ['slitta'], regions: ['ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     // secondsPerRep: una "ripetizione" qui e' un viaggio andata+ritorno, non
     // una ripetizione da 4 secondi. Senza questo, la stima della sessione
@@ -402,7 +423,8 @@ export const EXERCISES = {
   'zone2-run': {
     id: 'zone2-run', name: 'Corsa facile (Zona 2)', short: 'Corsa Z2',
     why: 'Base aerobica. Deve restare conversazionale: se diventa dura interferisce con il lavoro di forza della rotazione.',
-    focus: 'endurance', quality: 'aerobico', regions: ['achille', 'ginocchio'], unilateral: false,
+    focus: 'endurance', quality: 'aerobico',
+    pattern: 'aerobic', equipment: ['corpo-libero','tapis'], regions: ['achille', 'ginocchio'], unilateral: false,
     metrics: ['seconds', 'meters'],
     prescription: { sets: 1, timeRange: [1200, 1800], rest: 0, tempo: 'devi poter parlare a frasi intere' },
     progression: { type: 'time', timeStep: 120, unit: 's' },
@@ -415,7 +437,8 @@ export const EXERCISES = {
   'bike-recovery': {
     id: 'bike-recovery', name: 'Cyclette facile', short: 'Cyclette',
     why: 'Circolazione e recupero attivo a impatto zero. Non deve essere un allenamento.',
-    focus: 'endurance', quality: 'recupero', regions: [], unilateral: false,
+    focus: 'endurance', quality: 'recupero',
+    pattern: 'aerobic', equipment: ['cyclette'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [900, 1500], rest: 0, tempo: 'resistenza bassa, cadenza alta' },
     progression: { type: 'time', timeStep: 120, unit: 's' },
@@ -427,7 +450,8 @@ export const EXERCISES = {
   'walk-warmup': {
     id: 'walk-warmup', name: 'Camminata di riscaldamento', short: 'Camminata',
     why: 'Prepara caviglie e Achille prima della corsa.',
-    focus: 'endurance', quality: 'riscaldamento', regions: [], unilateral: false,
+    focus: 'endurance', quality: 'riscaldamento',
+    pattern: 'aerobic', equipment: ['corpo-libero','tapis'], regions: [], unilateral: false,
     metrics: ['seconds', 'meters'],
     prescription: { sets: 1, timeRange: [240, 360], rest: 0, tempo: 'progressiva' },
     progression: { type: 'fixed' },
@@ -438,7 +462,8 @@ export const EXERCISES = {
   'upper-warmup': {
     id: 'upper-warmup', name: 'Riscaldamento parte alta', short: 'Warm-up',
     why: 'Spalle e gomiti pronti prima di dip e trazioni.',
-    focus: 'mobility', quality: 'riscaldamento', regions: [], unilateral: false,
+    focus: 'mobility', quality: 'riscaldamento',
+    pattern: 'warmup', equipment: ['corpo-libero'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [300, 300], rest: 0, tempo: 'circonduzioni, scapole, band o expander leggero' },
     progression: { type: 'fixed' },
@@ -449,7 +474,8 @@ export const EXERCISES = {
   'external-rotation': {
     id: 'external-rotation', name: 'Rotazione esterna spalla', short: 'Rot. esterna',
     why: 'Contrappeso al volume di spinta dei dip. Costo minimo, valore preventivo plausibile.',
-    focus: 'mobility', quality: 'spalla', regions: ['spalla'], unilateral: true,
+    focus: 'mobility', quality: 'spalla',
+    pattern: 'shoulder-care', equipment: ['dischi','manubri'], regions: ['spalla'], unilateral: true,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 2, repRange: [10, 15], rir: [3, 4], rest: 45, tempo: 'lento' },
     progression: { type: 'double', loadStep: 1.25, unit: 'kg' },
@@ -461,7 +487,8 @@ export const EXERCISES = {
   'pushup-decline': {
     id: 'pushup-decline', name: 'Piegamenti declinati', short: 'Piegamenti',
     why: 'Volume di spinta a costo articolare basso nella sessione di recupero.',
-    focus: 'strength', quality: 'spinta', regions: ['spalla'], unilateral: false,
+    focus: 'strength', quality: 'spinta',
+    pattern: 'push-horiz', equipment: ['corpo-libero'], regions: ['spalla'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [8, 15], rir: [2, 3], rest: 60, tempo: 'controllato' },
     progression: { type: 'reps', repStep: 1, unit: 'reps' },
@@ -472,7 +499,8 @@ export const EXERCISES = {
   'side-plank': {
     id: 'side-plank', name: 'Plank laterale', short: 'Side Plank',
     why: 'Stabilità laterale del tronco, utile ai carry pesanti.',
-    focus: 'core', quality: 'tronco', regions: ['spalla'], unilateral: true,
+    focus: 'core', quality: 'tronco',
+    pattern: 'core-lat', equipment: ['corpo-libero'], regions: ['spalla'], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 2, timeRange: [30, 60], rest: 45, tempo: 'fianco alto, non collassato' },
     progression: { type: 'time', timeStep: 5, unit: 's' },
@@ -485,7 +513,8 @@ export const EXERCISES = {
   'breathing-9090': {
     id: 'breathing-9090', name: '90/90 Breathing', short: '90/90',
     why: 'Riporta la gabbia toracica in posizione e riduce il tono lombare dopo otto ore alla scrivania.',
-    focus: 'mobility', quality: 'postura', regions: [], unilateral: false,
+    focus: 'mobility', quality: 'postura',
+    pattern: 'breathing', equipment: ['muro','corpo-libero'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [90, 120], rest: 0, tempo: 'espirazione lunga, 4s dentro / 8s fuori' },
     progression: { type: 'fixed' },
@@ -497,7 +526,8 @@ export const EXERCISES = {
   'dead-bug': {
     id: 'dead-bug', name: 'Dead Bug', short: 'Dead Bug',
     why: 'Controllo del tronco contro estensione lombare: sostiene carry e stacchi.',
-    focus: 'core', quality: 'tronco', regions: ['schiena'], unilateral: false,
+    focus: 'core', quality: 'tronco',
+    pattern: 'core-anti-ext', equipment: ['corpo-libero'], regions: ['schiena'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [20, 40], rir: [2, 3], rest: 45, tempo: 'lento, schiena sempre a terra' },
     progression: { type: 'reps', repStep: 4, unit: 'reps' },
@@ -508,7 +538,8 @@ export const EXERCISES = {
   'glute-bridge': {
     id: 'glute-bridge', name: 'Ponte glutei', short: 'Ponte',
     why: 'Estensione d\'anca e apertura dei flessori, il contrario della sedia.',
-    focus: 'mobility', quality: 'anca', regions: ['schiena'], unilateral: false,
+    focus: 'mobility', quality: 'anca',
+    pattern: 'hip-ext', equipment: ['corpo-libero'], regions: ['schiena'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [15, 25], rir: [2, 3], rest: 45, tempo: 'pausa 2s in alto' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -519,7 +550,8 @@ export const EXERCISES = {
   'hipflexor-stretch': {
     id: 'hipflexor-stretch', name: 'Allungamento flessori dell\'anca in ginocchio', short: 'Flessori anca',
     why: 'Contrasto diretto alla postura seduta prolungata.',
-    focus: 'mobility', quality: 'anca', regions: [], unilateral: true,
+    focus: 'mobility', quality: 'anca',
+    pattern: 'mobility-hip', equipment: ['corpo-libero'], regions: [], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [30, 45], rest: 0, tempo: 'per lato, gluteo attivo' },
     progression: { type: 'fixed' },
@@ -530,7 +562,8 @@ export const EXERCISES = {
   'single-leg-balance': {
     id: 'single-leg-balance', name: 'Equilibrio monopodalico', short: 'Equilibrio',
     why: 'Caviglia e piede: la base di tutto il lavoro di polpaccio e corsa.',
-    focus: 'mobility', quality: 'caviglia', regions: [], unilateral: true,
+    focus: 'mobility', quality: 'caviglia',
+    pattern: 'balance', equipment: ['corpo-libero'], regions: [], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [45, 90], rest: 0, tempo: 'per lato' },
     progression: { type: 'time', timeStep: 10, unit: 's' },
@@ -538,6 +571,15 @@ export const EXERCISES = {
     cues: ['A 90s pulito, chiudi gli occhi e riparti da 30s.'], alt: null
   }
 };
+
+/* -----------------------------------------------------------------------------
+   CATALOGO COMPLETO
+   La rotazione consigliata usa BASE_EXERCISES. ALTERNATIVES contiene esercizi
+   che non fanno parte del programma di partenza ma che puoi scegliere quando
+   ne sostituisci uno: il motore li tratta esattamente allo stesso modo.
+   -------------------------------------------------------------------------- */
+export { ALTERNATIVES };
+export const EXERCISES = { ...BASE_EXERCISES, ...ALTERNATIVES };
 
 /* -----------------------------------------------------------------------------
    ROTAZIONE

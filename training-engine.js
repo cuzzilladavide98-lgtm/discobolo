@@ -15,6 +15,7 @@
 import {
   EXERCISES, ROTATION, TEST_BATTERY, TEST_INTERVAL_SESSIONS, TEST_INTERVAL_DAYS
 } from './program.js';
+import { effectiveExercise, effectiveBlocks, isCustomized } from './customization.js';
 
 /* --- arrotondamenti -------------------------------------------------------- */
 
@@ -371,6 +372,23 @@ export function computeTarget(exercise, exposures, opts = {}) {
     if (guard.level === 'scarico') sets = Math.max(1, sets - 1);
   }
 
+  /* --- il bersaglio non esce mai dalla forbice prescritta -----------------
+     Serve soprattutto quando la forbice l'hai cambiata tu: se porti la
+     cyclette a 40 minuti, la prima seduta deve proporre 40 minuti, non i 15
+     del punto di partenza scritto nel programma consigliato.
+     Il tetto vale sempre; il pavimento solo alla prima esposizione, perche'
+     altrimenti rialzerebbe un bersaglio abbassato di proposito da un
+     guardrail o da uno scarico.                                            */
+  const forbici = [['reps', p.repRange], ['seconds', p.timeRange], ['meters', p.distRange]];
+  for (const [k, range] of forbici) {
+    if (!range || target[k] == null) continue;
+    // le isometrie a carico calcolano la durata dalle tenute: non e' una forbice
+    if (k === 'seconds' && prog.type === 'load') continue;
+    const [lo, hi] = range;
+    if (target[k] > hi) target[k] = hi;
+    if (!last && target[k] < lo) target[k] = lo;
+  }
+
   // pulizia: niente chiavi undefined o NaN nel target
   for (const k of Object.keys(target)) {
     if (target[k] == null || Number.isNaN(target[k])) delete target[k];
@@ -414,10 +432,15 @@ export function slotById(id) {
  */
 export function buildSession(rotationIndex, allSets, opts = {}) {
   const slot = slotByIndex(rotationIndex);
-  const { readiness = 'medio', flagsNow = [], flagsPrev = [] } = opts;
+  const { readiness = 'medio', flagsNow = [], flagsPrev = [], custom = null } = opts;
 
-  const items = slot.blocks.map(block => {
-    const ex = EXERCISES[block.exerciseId];
+  // Il motore non legge mai il programma consigliato direttamente: legge il
+  // programma EFFETTIVO, cioe' il consigliato piu' le tue modifiche. Senza
+  // personalizzazioni i due coincidono, e non cambia niente.
+  const blocks = custom ? effectiveBlocks(slot.id, custom) : slot.blocks;
+
+  const items = blocks.map(block => {
+    const ex = custom ? effectiveExercise(block.exerciseId, custom) : EXERCISES[block.exerciseId];
     if (!ex) return null;
     const exps = exposuresFor(allSets, ex.id);
     const plan = computeTarget(ex, exps, { readiness, flagsNow, flagsPrev });
@@ -425,7 +448,10 @@ export function buildSession(rotationIndex, allSets, opts = {}) {
       ...plan,
       exercise: ex,
       tag: block.tag || null,
-      optional: !!block.optional
+      optional: !!block.optional,
+      replacedFrom: block.replacedFrom || null,
+      added: !!block.added,
+      customized: !!ex.customized
     };
   }).filter(Boolean);
 
@@ -433,7 +459,7 @@ export function buildSession(rotationIndex, allSets, opts = {}) {
   const kept = readiness === 'scarico' ? items.filter(i => !i.optional) : items;
 
   return {
-    slot,
+    slot: { ...slot, blocks, customized: custom ? isCustomized(custom, slot.id) : false },
     rotationIndex: ((rotationIndex % ROTATION.length) + ROTATION.length) % ROTATION.length,
     readiness,
     flags: flagsNow,

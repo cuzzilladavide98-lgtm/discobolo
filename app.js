@@ -9,6 +9,7 @@ import * as E from './training-engine.js';
 import * as A from './analytics.js';
 import * as UI from './ui.js';
 import * as IO from './export-import.js';
+import * as C from './customization.js';
 
 const APP_VERSION = IO.APP_VERSION;
 
@@ -23,6 +24,8 @@ const state = {
   active: null,            // { session, plan, entries:Map, index }
   busy: false,             // impedisce doppio avvio / doppia chiusura di sessione
   wantsReload: false,      // ricarica SOLO se l'utente ha chiesto l'aggiornamento
+  custom: C.emptyCustom(),  // le tue modifiche al programma; vuote = programma consigliato
+  editSlotId: null,         // quale slot stai modificando
   restTimerId: null, restEndsAt: 0, restRemaining: 0,
   wakeLock: null,
   storageWarning: null
@@ -42,6 +45,9 @@ async function loadAll() {
   state.profile = await db.getMeta('profile', null);
   state.rotationIndex = Number(await db.getMeta('rotationIndex', 0)) || 0;
   state.lastFlags = (await db.getMeta('lastFlags', [])) || [];
+  // normalizeCustom regge un backup vecchio, uno manomesso o un esercizio
+  // sparito dal catalogo: nel dubbio si torna al programma consigliato.
+  state.custom = C.normalizeCustom(await db.getMeta('customizations', null));
   state.ready = true;
 }
 
@@ -85,7 +91,18 @@ async function recoverOrphanSessions() {
 
 /* --- routing --------------------------------------------------------------- */
 
-const ROUTES = ['#/', '#/polpacci', '#/presa', '#/misure', '#/dati', '#/discobolo', '#/sessione', '#/checkin', '#/onboarding'];
+/**
+ * Salva le personalizzazioni. Scrive PRIMA sul database e solo dopo aggiorna la
+ * memoria: se la scrittura fallisce, quello che vedi resta quello che c'e'
+ * davvero salvato, e non una modifica che al riavvio sarebbe sparita.
+ */
+async function saveCustom(next) {
+  await db.setMeta('customizations', next);
+  state.custom = next;
+  return next;
+}
+
+const ROUTES = ['#/', '#/polpacci', '#/presa', '#/misure', '#/dati', '#/discobolo', '#/sessione', '#/checkin', '#/onboarding', '#/modifica'];
 
 function currentRoute() {
   const h = location.hash || '#/';
@@ -111,8 +128,9 @@ function render() {
   window.scrollTo(0, 0);   // #view non ha overflow: scrollTop qui non farebbe nulla
 
   switch (route) {
-    case '#/polpacci':  view.appendChild(UI.renderCalf(A.calfSummary(state.sets, state.measurements, state.tests))); break;
-    case '#/presa':     view.appendChild(UI.renderGrip(A.gripSummary(state.sets, state.measurements, state.tests))); break;
+    case '#/polpacci':  view.appendChild(UI.renderCalf(A.calfSummary(state.sets, state.measurements, state.tests, new Date(), state.custom))); break;
+    case '#/presa':     view.appendChild(UI.renderGrip(A.gripSummary(state.sets, state.measurements, state.tests, new Date(), state.custom))); break;
+    case '#/modifica':  view.appendChild(viewCustomize()); break;
     case '#/misure':    view.appendChild(viewMeasures()); break;
     case '#/dati':      view.appendChild(viewData()); break;
     case '#/discobolo': view.appendChild(UI.renderDiscobolo({
@@ -126,7 +144,7 @@ function render() {
 }
 
 function syncTabs(route) {
-  const map = { '#/': '#/', '#/sessione': '#/', '#/checkin': '#/' };
+  const map = { '#/': '#/', '#/sessione': '#/', '#/checkin': '#/', '#/modifica': '#/' };
   const active = map[route] || route;
   document.querySelectorAll('nav.tabs a').forEach(a => {
     if (a.getAttribute('href') === active) a.setAttribute('aria-current', 'page');
@@ -143,17 +161,33 @@ function setHeaderSub(route) {
 /* --- HOME ------------------------------------------------------------------ */
 
 function viewHome() {
-  const plan = E.buildSession(state.rotationIndex, state.sets);
+  const plan = E.buildSession(state.rotationIndex, state.sets, { custom: state.custom });
   return UI.renderHome({
     plan,
-    calf: A.calfSummary(state.sets, state.measurements, state.tests),
-    grip: A.gripSummary(state.sets, state.measurements, state.tests),
+    calf: A.calfSummary(state.sets, state.measurements, state.tests, new Date(), state.custom),
+    grip: A.gripSummary(state.sets, state.measurements, state.tests, new Date(), state.custom),
     cons: A.consistency(state.sessions),
     test: E.testStatus(state.sessions, state.tests),
     storageWarning: state.storageWarning,
     resuming: !!state.active,
     onStart: () => go(state.active ? '#/sessione' : '#/checkin'),
     onGoto: go
+  });
+}
+
+/* --- MODIFICA ALLENAMENTO --------------------------------------------------
+   Il programma di program.js resta il consiglio. Qui si costruisce quello che
+   fai davvero. Lo storico non viene toccato: le personalizzazioni valgono
+   dalla prossima sessione in poi.
+   -------------------------------------------------------------------------- */
+
+function viewCustomize() {
+  return UI.renderCustomize({
+    custom: state.custom,
+    slotId: state.editSlotId || E.slotByIndex(state.rotationIndex).id,
+    onSelectSlot: (id) => { state.editSlotId = id; },
+    save: saveCustom,
+    onBack: () => go('#/')
   });
 }
 
@@ -176,7 +210,7 @@ async function startSession(readiness, flags) {
   state.busy = true;
   try {
   const plan = E.buildSession(state.rotationIndex, state.sets, {
-    readiness, flagsNow: flags, flagsPrev: state.lastFlags
+    readiness, flagsNow: flags, flagsPrev: state.lastFlags, custom: state.custom
   });
   const session = {
     id: db.uid('sess'), slotId: plan.slot.id, slotTitle: plan.slot.title,

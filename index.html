@@ -477,6 +477,54 @@ dialog h2 { margin-top: 0; font-size: 21px; }
   .next-slot h2 { font-size: 23px; }
   .set-row .idx { width: 56px; }
 }
+
+/* --- modifica allenamento --------------------------------------------------
+   Tre pulsanti per esercizio devono stare su una riga sola a 375px, con
+   l'altezza minima del tocco. Sotto i 340px vanno a capo invece di uscire. */
+
+.toast { display: inline-flex; align-items: center; gap: 12px; }
+.toast-undo {
+  background: none; border: 0; padding: 4px 2px; min-height: 0;
+  color: var(--paper); font-size: 15px; font-weight: 700;
+  text-decoration: underline; flex: 0 0 auto;
+}
+
+.ex-edit .alt-head { align-items: baseline; }
+
+.edit-actions {
+  display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+}
+.edit-actions button {
+  flex: 1 1 0; min-width: 96px; min-height: var(--tap);
+  padding: 10px 6px; font-size: 15px; font-weight: 600;
+}
+
+.edit-panel {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule);
+}
+.edit-field { margin-bottom: 12px; }
+.edit-field .num { width: 100%; }
+.edit-pair {
+  display: flex; align-items: center; gap: 8px; margin-top: 6px;
+}
+.edit-pair .num { flex: 1 1 0; min-width: 0; }
+.edit-pair .tiny { flex: 0 0 auto; }
+
+.alt-row {
+  display: block; width: 100%; text-align: left;
+  padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule);
+  background: none; color: var(--ink); min-height: var(--tap);
+}
+.alt-row:last-of-type { border-bottom: 0; }
+.alt-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.alt-head .strong { font-size: 16px; }
+
+@media (max-width: 340px) {
+  .edit-actions button { flex: 1 1 100%; }
+}
 </style>
 </head>
 <body>
@@ -560,6 +608,470 @@ dialog h2 { margin-top: 0; font-size: 21px; }
 <script>
 (function () {
 'use strict';
+/* ===== alternatives.js ===== */
+const __M_alternatives = (function () {
+/* =============================================================================
+   DISCOBOLO — alternatives.js
+   CATALOGO DELLE ALTERNATIVE
+
+   Questi esercizi non fanno parte della rotazione consigliata, ma sono
+   disponibili quando vuoi sostituire qualcosa.
+
+   Fino alla versione 1.1.0 esistevano solo come NOTE di testo ("se il gomito
+   dà fastidio, fai..."). Erano consigli che non si potevano mettere in pratica
+   dall'app: adesso sono esercizi veri, con la loro prescrizione e la loro
+   progressione, e il motore li tratta esattamente come gli altri.
+
+   catalogOnly: true   li tiene fuori dalla rotazione di partenza
+   altOf: '<id>'       dice di quale esercizio erano la variante, così vengono
+                       proposti per primi quando si sostituisce proprio quello
+   ========================================================================== */
+
+const ALTERNATIVES = {
+
+  /* ======================= POLPACCI ====================================== */
+
+  'calf-standing-bilateral': {
+    id: 'calf-standing-bilateral', catalogOnly: true, altOf: 'calf-standing-deficit',
+    name: 'Calf Raise bipodalico su rialzo', short: 'Calf bipodalico',
+    why: 'Stesso stimolo in allungamento del monopodalico, ma il carico si divide fra due gambe: utile quando l\'Achille non tollera il lavoro su una gamba sola.',
+    focus: 'calf', quality: 'gastrocnemio', pattern: 'calf-straight',
+    equipment: ['rialzo', 'manubri'], regions: ['achille', 'polpaccio'], unilateral: false,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [10, 15], rir: [0, 1], rest: 75,
+      tempo: '3s giù · 2s pausa in basso · 1s su' },
+    progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
+    start: { weightKg: 0, reps: 10 },
+    cues: ['Entrambi gli avampiedi sul rialzo, talloni liberi di scendere sotto il livello.',
+      'Ginocchia bloccate in estensione.',
+      'Con due gambe serve più carico o più ripetizioni per pareggiare lo stimolo.'],
+    alt: null
+  },
+
+  'calf-seated-dumbbell': {
+    id: 'calf-seated-dumbbell', catalogOnly: true, altOf: 'calf-seated-barbell',
+    name: 'Calf seduto con manubri sulle ginocchia', short: 'Calf seduto DB',
+    why: 'Stesso lavoro sul soleo del bilanciere, ma più comodo da montare e da togliere.',
+    focus: 'calf', quality: 'soleo', pattern: 'calf-bent',
+    equipment: ['manubri', 'panca', 'dischi'], regions: ['achille', 'polpaccio', 'ginocchio'],
+    unilateral: false, metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [12, 20], rir: [0, 1], rest: 75,
+      tempo: '2s giù · 1s pausa in basso · 1s su' },
+    progression: { type: 'double', loadStep: 4, unit: 'kg' },
+    start: { weightKg: 20, reps: 12 },
+    cues: ['Un manubrio per coscia, vicino al ginocchio.',
+      'Avampiedi su un disco: i talloni devono poter scendere.',
+      'Il peso da registrare è quello TOTALE dei due manubri.'],
+    alt: null
+  },
+
+  'calf-bilateral-slow': {
+    id: 'calf-bilateral-slow', catalogOnly: true, altOf: 'calf-metabolic',
+    name: 'Calf Raise bipodalico lento', short: 'Calf lento',
+    why: 'Versione più gentile del lavoro metabolico: due gambe, tempo lento, nessun sovraccarico.',
+    focus: 'calf', quality: 'gastrocnemio', pattern: 'calf-straight',
+    equipment: ['corpo-libero'], regions: ['achille', 'polpaccio'], unilateral: false,
+    metrics: ['reps'],
+    prescription: { sets: 2, repRange: [20, 35], rir: [0, 1], rest: 60, tempo: '3s su, 3s giù' },
+    progression: { type: 'reps', repStep: 3, unit: 'reps' },
+    start: { reps: 20 },
+    cues: ['ROM completo, cadenza lenta.',
+      'Da usare quando il polpaccio è ancora indolenzito dalla sessione pesante.'],
+    alt: null
+  },
+
+  'achilles-iso-bilateral': {
+    id: 'achilles-iso-bilateral', catalogOnly: true, altOf: 'achilles-iso',
+    name: 'Isometria plantare bipodalica', short: 'Isometrie 2 piedi',
+    why: 'Stesso protocollo tendineo su due piedi: metà tensione per caviglia, quando l\'Achille è sensibile.',
+    focus: 'calf', quality: 'tendine', pattern: 'tendon-iso',
+    equipment: ['corpo-libero', 'manubri'], regions: ['achille'], unilateral: false,
+    metrics: ['weightKg', 'seconds'],
+    prescription: { sets: 3, reps: 4, holdSeconds: 3, rest: 60,
+      tempo: '4 tenute da 3s con 3s di scarico fra una e l\'altra' },
+    progression: { type: 'load', loadStep: 5, unit: 'kg', criterion: 'tenute pulite e stabili' },
+    start: { weightKg: 0, seconds: 12 },
+    cues: ['Sali a metà/tre quarti di alzata e TIENI, non pompare.',
+      'Registra i secondi TOTALI di tenuta (4 × 3s = 12).'],
+    alt: null
+  },
+
+  'calf-raise-sled': {
+    id: 'calf-raise-sled', catalogOnly: true, altOf: 'calf-metabolic',
+    name: 'Spinta slitta sugli avampiedi', short: 'Slitta avampiedi',
+    why: 'Polpaccio sotto carico continuo senza fase eccentrica: quasi nessun indolenzimento, utile quando il volume diretto è già alto.',
+    focus: 'calf', quality: 'gastrocnemio', pattern: 'calf-straight',
+    equipment: ['slitta'], regions: ['achille', 'polpaccio'], unilateral: false,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 1, repRange: [6, 10], rir: [2, 3], rest: 60, secondsPerRep: 45,
+      tempo: 'viaggi spingendo solo con gli avampiedi, talloni sempre alti' },
+    progression: { type: 'double', loadStep: 5, unit: 'kg' },
+    start: { weightKg: 20, reps: 6 },
+    cues: ['Talloni mai a terra per tutto il viaggio.',
+      'Registra il numero di viaggi (andata+ritorno = 1).',
+      'Nessuna fase negativa: è il suo pregio, non un difetto.'],
+    alt: null
+  },
+
+  /* ========================= PRESA ======================================= */
+
+  'hang-assisted': {
+    id: 'hang-assisted', catalogOnly: true, altOf: 'hang-weighted',
+    name: 'Dead Hang assistito', short: 'Hang assistito',
+    why: 'Sospensione con i piedi che sfiorano terra: metà carico sulle dita, utile con il gomito irritato.',
+    focus: 'grip', quality: 'sostegno', pattern: 'grip-support',
+    equipment: ['sbarra'], regions: ['dita', 'gomito', 'spalla'], unilateral: false,
+    metrics: ['seconds'],
+    prescription: { sets: 3, timeRange: [40, 90], rest: 75, tempo: 'presa piena, pollice chiuso' },
+    progression: { type: 'time', timeStep: 5, unit: 's' },
+    start: { seconds: 45 },
+    cues: ['Piedi che sfiorano terra, giusto per togliere una parte del carico.',
+      'Pollice chiuso comunque.'],
+    alt: null
+  },
+
+  'barbell-hold': {
+    id: 'barbell-hold', catalogOnly: true, altOf: 'farmer-heavy',
+    name: 'Tenuta statica al bilanciere', short: 'Tenuta bilanciere',
+    why: 'Presa di sostegno pesante senza bisogno di spazio per camminare: il carico può salire molto più dei manubri.',
+    focus: 'grip', quality: 'sostegno', pattern: 'grip-support',
+    equipment: ['bilanciere'], regions: ['dita', 'gomito', 'schiena'], unilateral: false,
+    metrics: ['weightKg', 'seconds'],
+    prescription: { sets: 3, timeRange: [20, 40], rest: 120, tempo: 'in piedi, braccia distese' },
+    progression: { type: 'time', timeStep: 5, loadStep: 5, unit: 's' },
+    start: { weightKg: 80, seconds: 20 },
+    cues: ['Doppia presa prona, niente fasce, niente magnesite.',
+      'La serie finisce quando le dita si aprono.',
+      'A 40s aggiungi 5 kg e riparti da 20s.'],
+    alt: null
+  },
+
+  'pinch-two-hands': {
+    id: 'pinch-two-hands', catalogOnly: true, altOf: 'plate-pinch',
+    name: 'Pinch Hold a due mani', short: 'Pinch 2 mani',
+    why: 'Stesso pizzico con il carico diviso: quando le dita sono indolenzite dal lavoro precedente.',
+    focus: 'grip', quality: 'pinch', pattern: 'grip-pinch',
+    equipment: ['dischi'], regions: ['dita', 'polso'], unilateral: false,
+    metrics: ['weightKg', 'seconds'],
+    prescription: { sets: 2, timeRange: [20, 35], rest: 60, tempo: 'tenuta ferma, braccia distese' },
+    progression: { type: 'time', timeStep: 5, loadStep: 2.5, unit: 's' },
+    start: { weightKg: 15, seconds: 20 },
+    cues: ['Dischi lisci, facce lisce all\'esterno.',
+      'Solo pollice contro le dita: se appoggia sul palmo non è pinch.'],
+    alt: null
+  },
+
+  'carry-light-stops': {
+    id: 'carry-light-stops', catalogOnly: true, altOf: 'farmer-long',
+    name: 'Carry leggero con soste programmate', short: 'Carry con soste',
+    why: 'Stessa distanza totale, carico ridotto e pause: mantiene la resistenza di presa quando gomito o dita sono sensibili.',
+    focus: 'grip', quality: 'resistenza', pattern: 'carry',
+    equipment: ['manubri', 'kettlebell'], regions: ['dita', 'gomito'], unilateral: false,
+    metrics: ['weightKg', 'meters'],
+    prescription: { sets: 1, distRange: [400, 700], rest: 0, tempo: 'posa ogni 100 m' },
+    progression: { type: 'distance', distStep: 50, loadStep: 2.5, unit: 'm' },
+    start: { weightKg: 14, meters: 400 },
+    cues: ['Il peso è TOTALE.', 'Le soste sono previste: non sono un fallimento.'],
+    alt: null
+  },
+
+  'wrist-extensor-iso': {
+    id: 'wrist-extensor-iso', catalogOnly: true, altOf: 'wrist-extensor-work',
+    name: 'Estensioni isometriche di polso', short: 'Estensori iso',
+    why: 'Lavoro sugli estensori senza attrezzi e senza carico: la versione da usare con il gomito già irritato.',
+    focus: 'grip', quality: 'estensori/supinazione', pattern: 'grip-wrist-ext',
+    equipment: ['corpo-libero'], regions: ['gomito', 'polso'], unilateral: true,
+    metrics: ['seconds'],
+    prescription: { sets: 3, timeRange: [20, 40], rest: 45, tempo: 'spinta costante, senza scatti' },
+    progression: { type: 'time', timeStep: 5, unit: 's' },
+    start: { seconds: 20 },
+    cues: ['Dorso della mano contro il palmo dell\'altra, spingi verso l\'alto.',
+      'Solo tensione, mai dolore acuto.'],
+    alt: null
+  },
+
+  'pronation-iso': {
+    id: 'pronation-iso', catalogOnly: true, altOf: 'armwrestling-work',
+    name: 'Pronazione isometrica leggera', short: 'Pronazione iso',
+    why: 'Mantiene la funzione di pronazione senza il carico dinamico che il gomito paga per primo.',
+    focus: 'grip', quality: 'polso/pronazione', pattern: 'grip-wrist-flex',
+    equipment: ['manubri'], regions: ['polso', 'gomito'], unilateral: true,
+    metrics: ['weightKg', 'seconds'],
+    prescription: { sets: 3, timeRange: [20, 35], rest: 60, tempo: 'tenuta ferma in pronazione' },
+    progression: { type: 'time', timeStep: 5, loadStep: 1, unit: 's' },
+    start: { weightKg: 4, seconds: 20 },
+    cues: ['Gomito appoggiato, manubrio preso da un capo solo.',
+      'Palmo verso il basso: si tiene la posizione contro la gravità.'],
+    alt: null
+  },
+
+  'towel-hang': {
+    id: 'towel-hang', catalogOnly: true, altOf: 'hang-weighted',
+    name: 'Dead Hang con asciugamano', short: 'Hang asciugamano',
+    why: 'Presa spessa e instabile: chiude la mano molto più della sbarra e aggiunge una qualità che il resto del programma non allena.',
+    focus: 'grip', quality: 'sostegno', pattern: 'grip-support',
+    equipment: ['sbarra'], regions: ['dita', 'gomito', 'spalla'], unilateral: false,
+    metrics: ['seconds'],
+    prescription: { sets: 3, timeRange: [15, 35], rest: 90, tempo: 'presa piena sull\'asciugamano' },
+    progression: { type: 'time', timeStep: 5, unit: 's' },
+    start: { seconds: 15 },
+    cues: ['Un asciugamano per mano, passato sopra la sbarra.',
+      'Durerà molto meno del dead hang normale: è normale.'],
+    alt: null
+  },
+
+  'reverse-curl': {
+    id: 'reverse-curl', catalogOnly: true, altOf: 'armwrestling-work',
+    name: 'Curl inverso con bilanciere', short: 'Curl inverso',
+    why: 'Presa prona sotto carico: lavora insieme brachioradiale, estensori del polso e chiusura della mano. Buon sostituto del braccio di ferro se quel gesto non ti interessa più.',
+    focus: 'grip', quality: 'estensori/supinazione', pattern: 'grip-wrist-ext',
+    equipment: ['bilanciere', 'manubri'], regions: ['gomito', 'polso'], unilateral: false,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [10, 15], rir: [1, 2], rest: 60, tempo: '2s in discesa' },
+    progression: { type: 'double', loadStep: 2, unit: 'kg' },
+    start: { weightKg: 15, reps: 10 },
+    cues: ['Presa prona, polsi dritti, gomiti fermi al fianco.',
+      'Carico basso: qui vince il controllo, non il peso.'],
+    alt: null
+  },
+
+  /* ====================== FORZA E MOTORE ================================= */
+
+  'rdl-single-leg': {
+    id: 'rdl-single-leg', catalogOnly: true, altOf: 'rdl-barbell',
+    name: 'Stacco Rumeno a una gamba', short: 'RDL una gamba',
+    why: 'Hinge monopodalico puro: catena posteriore, equilibrio e controllo dell\'anca insieme. Il carico sulla schiena è minimo rispetto al bilanciere.',
+    focus: 'strength', quality: 'hinge', pattern: 'hinge',
+    equipment: ['manubri', 'kettlebell'], regions: ['schiena', 'ginocchio'], unilateral: true,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 120,
+      tempo: '3s in discesa, nessuna fretta nel risalire' },
+    progression: { type: 'double', loadStep: 2, unit: 'kg' },
+    start: { weightKg: 16, reps: 8 },
+    cues: ['Gamba libera che va indietro in linea col busto: il corpo è un\'asse sola.',
+      'Anca che ruota indietro, bacino parallelo al pavimento.',
+      'Se perdi l\'equilibrio prima di sentire il femorale, il carico è già troppo.',
+      'Una mano al muro è lecita: serve all\'equilibrio, non a scaricare peso.'],
+    alt: null
+  },
+
+  'rdl-kickstand': {
+    id: 'rdl-kickstand', catalogOnly: true, altOf: 'rdl-barbell',
+    name: 'Kickstand RDL con manubrio', short: 'Kickstand RDL',
+    why: 'Stacco rumeno con quasi tutto il carico su una gamba, ma con la punta dell\'altro piede a terra: più stabile del monopodalico puro, stesso pattern d\'anca.',
+    focus: 'strength', quality: 'hinge', pattern: 'hinge',
+    equipment: ['manubri', 'kettlebell'], regions: ['schiena', 'ginocchio'], unilateral: true,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 120, tempo: '3s in discesa' },
+    progression: { type: 'double', loadStep: 2, unit: 'kg' },
+    start: { weightKg: 30, reps: 10 },
+    cues: ['La punta del piede arretrato appoggia, ma non ci carichi sopra: serve solo all\'equilibrio.',
+      'Anca che va indietro, non busto che scende.',
+      'Registra il lato più debole: è quello che guida la progressione.'],
+    alt: null
+  },
+
+  'good-morning': {
+    id: 'good-morning', catalogOnly: true, altOf: 'rdl-barbell',
+    name: 'Good Morning con bilanciere', short: 'Good Morning',
+    why: 'Stesso pattern d\'anca dell\'RDL con carichi molto più bassi: utile quando la presa o la schiena bassa limitano lo stacco rumeno.',
+    focus: 'strength', quality: 'hinge', pattern: 'hinge',
+    equipment: ['bilanciere'], regions: ['schiena'], unilateral: false,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 150, tempo: '3s in discesa' },
+    progression: { type: 'double', loadStep: 2, unit: 'kg' },
+    start: { weightKg: 40, reps: 8 },
+    cues: ['Bilanciere in alto sulla schiena, ginocchia morbide.',
+      'Si scende finché la schiena resta lunga, non un centimetro oltre.'],
+    alt: null
+  },
+
+  'reverse-lunge': {
+    id: 'reverse-lunge', catalogOnly: true, altOf: 'split-squat',
+    name: 'Affondo inverso con manubri', short: 'Affondo inverso',
+    why: 'Stesso lavoro monopodalico dello split squat ma con meno stress sul ginocchio anteriore.',
+    focus: 'strength', quality: 'monopodalico', pattern: 'lunge',
+    equipment: ['manubri'], regions: ['ginocchio'], unilateral: true,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 120, tempo: 'discesa controllata' },
+    progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
+    start: { weightKg: 14, reps: 8 },
+    cues: ['Il piede va indietro, il busto resta alto.', 'Tallone anteriore sempre a terra.'],
+    alt: null
+  },
+
+  'atg-split-squat': {
+    id: 'atg-split-squat', catalogOnly: true, altOf: 'split-squat',
+    name: 'ATG Split Squat', short: 'ATG Split',
+    why: 'Affondo a ROM massimo con il ginocchio anteriore libero di avanzare: mobilità e forza nella posizione più profonda.',
+    focus: 'strength', quality: 'monopodalico', pattern: 'lunge',
+    equipment: ['corpo-libero', 'manubri'], regions: ['ginocchio'], unilateral: true,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [6, 12], rir: [2, 3], rest: 120,
+      tempo: 'discesa lenta fino al femorale sul polpaccio' },
+    progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
+    start: { weightKg: 0, reps: 6 },
+    cues: ['Tallone anteriore a terra, ginocchio libero di superare la punta.',
+      'Si scende finché il femorale tocca il polpaccio, o fin dove arrivi oggi.',
+      'Senza carico all\'inizio: qui il ROM viene prima del peso.'],
+    alt: null
+  },
+
+  'reverse-nordic-assisted': {
+    id: 'reverse-nordic-assisted', catalogOnly: true, altOf: 'reverse-nordic',
+    name: 'Reverse Nordic assistito', short: 'Rev. Nordic ass.',
+    why: 'Stessa posizione del quadricipite a lunghezza estrema, con le mani a un supporto che dosano la discesa.',
+    focus: 'strength', quality: 'quadricipite', pattern: 'knee-ext',
+    equipment: ['corpo-libero'], regions: ['ginocchio'], unilateral: false,
+    metrics: ['reps'],
+    prescription: { sets: 2, repRange: [6, 12], rir: [2, 3], rest: 90, tempo: 'discesa 4s' },
+    progression: { type: 'reps', repStep: 1, unit: 'reps' },
+    start: { reps: 6 },
+    cues: ['Mani a una sedia o al muro per dosare la discesa.',
+      'Bacino in linea con le ginocchia, niente rottura all\'anca.'],
+    alt: null
+  },
+
+  'chinup-negative': {
+    id: 'chinup-negative', catalogOnly: true, altOf: 'chinup-weighted',
+    name: 'Trazione negativa', short: 'Trazione negativa',
+    why: 'Solo la fase di discesa, lenta: costruisce la trazione quando non escono ripetizioni pulite.',
+    focus: 'strength', quality: 'tirata', pattern: 'pull-vert',
+    equipment: ['sbarra'], regions: ['gomito', 'spalla', 'dita'], unilateral: false,
+    metrics: ['reps'],
+    prescription: { sets: 3, repRange: [3, 6], rir: [1, 2], rest: 150, tempo: 'discesa da 5 secondi' },
+    progression: { type: 'reps', repStep: 1, unit: 'reps' },
+    start: { reps: 3 },
+    cues: ['Si sale con un salto o da uno sgabello, si scende in 5 secondi.',
+      'Braccia completamente distese alla fine di ogni discesa.'],
+    alt: null
+  },
+
+  'inverted-row': {
+    id: 'inverted-row', catalogOnly: true, altOf: 'chinup-weighted',
+    name: 'Rematore a corpo libero', short: 'Rematore c.l.',
+    why: 'Tirata orizzontale invece che verticale: alternativa quando la spalla non gradisce la sospensione.',
+    focus: 'strength', quality: 'tirata', pattern: 'pull-horiz',
+    equipment: ['sbarra', 'bilanciere'], regions: ['gomito', 'spalla'], unilateral: false,
+    metrics: ['reps'],
+    prescription: { sets: 3, repRange: [8, 15], rir: [1, 2], rest: 120, tempo: 'pausa 1s al petto' },
+    progression: { type: 'reps', repStep: 1, unit: 'reps' },
+    start: { reps: 10 },
+    cues: ['Corpo in linea, talloni a terra.', 'Più orizzontale sei, più è difficile.'],
+    alt: null
+  },
+
+  'pushup-decline-weighted': {
+    id: 'pushup-decline-weighted', catalogOnly: true, altOf: 'dip-weighted',
+    name: 'Piegamenti declinati zavorrati', short: 'Piegamenti zav.',
+    why: 'Spinta senza il ROM estremo dei dip: la scelta quando la spalla protesta in fondo.',
+    focus: 'strength', quality: 'spinta', pattern: 'push-horiz',
+    equipment: ['corpo-libero', 'dischi'], regions: ['spalla'], unilateral: false,
+    metrics: ['weightKg', 'reps'],
+    prescription: { sets: 3, repRange: [8, 15], rir: [1, 2], rest: 120, tempo: 'controllato' },
+    progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
+    start: { weightKg: 0, reps: 10 },
+    cues: ['Piedi rialzati, corpo in linea.', 'La zavorra si mette in uno zaino sulla schiena.'],
+    alt: null
+  },
+
+  /* ====================== MOTORE E AEROBICO ============================== */
+
+  'treadmill-incline': {
+    id: 'treadmill-incline', catalogOnly: true, altOf: 'sled-drag-push',
+    name: 'Camminata in salita al tapis roulant', short: 'Salita tapis',
+    why: 'Lavoro concentrico continuo come la slitta, senza bisogno di spazio: stesso motore, zero indolenzimento.',
+    focus: 'endurance', quality: 'motore', pattern: 'aerobic',
+    equipment: ['tapis'], regions: ['achille', 'ginocchio'], unilateral: false,
+    metrics: ['seconds'],
+    prescription: { sets: 1, timeRange: [900, 1800], rest: 0, tempo: 'pendenza alta, senza reggersi' },
+    progression: { type: 'time', timeStep: 120, unit: 's' },
+    start: { seconds: 900 },
+    cues: ['Pendenza 12-15%, passo lungo.',
+      'Non aggrapparti ai corrimano: annulla il lavoro.'],
+    alt: null
+  },
+
+  'walk-incline': {
+    id: 'walk-incline', catalogOnly: true, altOf: 'zone2-run',
+    name: 'Camminata veloce in pendenza', short: 'Camminata pendenza',
+    why: 'Stessa base aerobica della corsa senza impatto sull\'Achille: da usare quando il tendine è già caricato dal lavoro di polpaccio.',
+    focus: 'endurance', quality: 'aerobico', pattern: 'aerobic',
+    equipment: ['tapis', 'corpo-libero'], regions: [], unilateral: false,
+    metrics: ['seconds', 'meters'],
+    prescription: { sets: 1, timeRange: [1200, 2400], rest: 0, tempo: 'devi poter parlare a frasi intere' },
+    progression: { type: 'time', timeStep: 120, unit: 's' },
+    start: { seconds: 1500 },
+    cues: ['Pendenza 8-12%, passo deciso.', 'Se non riesci a parlare, rallenta.'],
+    alt: null
+  },
+
+  'bike-intervals': {
+    id: 'bike-intervals', catalogOnly: true, altOf: 'bike-recovery',
+    name: 'Cyclette a intervalli', short: 'Cyclette intervalli',
+    why: 'Stessa macchina, stimolo aerobico più alto. Attenzione: non è più una sessione di recupero, e pesa sul recupero complessivo.',
+    focus: 'endurance', quality: 'aerobico', pattern: 'aerobic',
+    equipment: ['cyclette'], regions: ['ginocchio'], unilateral: false,
+    metrics: ['seconds'],
+    prescription: { sets: 1, timeRange: [900, 2700], rest: 0,
+      tempo: '1 minuto forte / 2 minuti facili, ripetuti' },
+    progression: { type: 'time', timeStep: 180, unit: 's' },
+    start: { seconds: 1200 },
+    cues: ['Registra la durata totale, riscaldamento compreso.',
+      'Non metterla nello stesso giorno di una sessione pesante.'],
+    alt: null
+  },
+
+  'long-walk': {
+    id: 'long-walk', catalogOnly: true, altOf: 'zone2-run',
+    name: 'Camminata lunga all\'aperto', short: 'Camminata lunga',
+    why: 'La cosa più sottovalutata per chi lavora seduto: volume aerobico a costo di recupero praticamente nullo.',
+    focus: 'endurance', quality: 'aerobico', pattern: 'aerobic',
+    equipment: ['corpo-libero'], regions: [], unilateral: false,
+    metrics: ['seconds', 'meters'],
+    prescription: { sets: 1, timeRange: [1800, 4800], rest: 0, tempo: 'passo naturale' },
+    progression: { type: 'time', timeStep: 300, unit: 's' },
+    start: { seconds: 1800, meters: 2500 },
+    cues: ['Non è un allenamento: è il contrario di otto ore sulla sedia.'],
+    alt: null
+  },
+
+  /* ====================== CORE E MOBILITÀ ================================ */
+
+  'plank-front': {
+    id: 'plank-front', catalogOnly: true, altOf: 'side-plank',
+    name: 'Plank frontale', short: 'Plank',
+    why: 'Anti-estensione invece di anti-flessione laterale: alternativa quando la spalla non tollera l\'appoggio di fianco.',
+    focus: 'core', quality: 'tronco', pattern: 'core-anti-ext',
+    equipment: ['corpo-libero'], regions: ['spalla', 'schiena'], unilateral: false,
+    metrics: ['seconds'],
+    prescription: { sets: 2, timeRange: [30, 75], rest: 45, tempo: 'bacino in linea' },
+    progression: { type: 'time', timeStep: 5, unit: 's' },
+    start: { seconds: 40 },
+    cues: ['Gluteo contratto, costole in basso.',
+      'Se la schiena si inarca, la serie è finita.'],
+    alt: null
+  },
+
+  'couch-stretch': {
+    id: 'couch-stretch', catalogOnly: true, altOf: 'hipflexor-stretch',
+    name: 'Couch Stretch', short: 'Couch Stretch',
+    why: 'Versione più intensa dell\'allungamento dei flessori: piede sul divano o al muro.',
+    focus: 'mobility', quality: 'anca', pattern: 'mobility-hip',
+    equipment: ['corpo-libero', 'muro'], regions: ['ginocchio'], unilateral: true,
+    metrics: ['seconds'],
+    prescription: { sets: 1, timeRange: [45, 90], rest: 0, tempo: 'per lato, respirando' },
+    progression: { type: 'time', timeStep: 10, unit: 's' },
+    start: { seconds: 45 },
+    cues: ['Bacino in retroversione PRIMA di avvicinarti al muro.',
+      'Se il ginocchio protesta, metti un cuscino sotto.'],
+    alt: null
+  }
+};
+
+return { ALTERNATIVES };
+})();
+
 /* ===== program.js ===== */
 const __M_program = (function () {
 /* =============================================================================
@@ -572,7 +1084,8 @@ const __M_program = (function () {
    Descrizione discorsiva del programma: docs/PROGRAM.md
    ========================================================================== */
 
-const PROGRAM_VERSION = '1.0.0';
+const { ALTERNATIVES } = __M_alternatives;
+const PROGRAM_VERSION = '1.2.0';
 
 /* -----------------------------------------------------------------------------
    METRICHE
@@ -607,7 +1120,7 @@ const REGIONS = [
      'distance' distanza: +distStep fino al tetto, poi +loadStep e reset
      'fixed'    nessuna progressione numerica: qualità di esecuzione
    -------------------------------------------------------------------------- */
-const EXERCISES = {
+const BASE_EXERCISES = {
 
   /* ====================== POLPACCI (specializzazione) ===================== */
 
@@ -617,6 +1130,7 @@ const EXERCISES = {
     short: 'Calf su rialzo',
     why: 'Gastrocnemio a lunghezza massima. In piedi (ginocchio esteso) e con pausa in allungamento: è la variante con la crescita più documentata.',
     focus: 'calf', quality: 'gastrocnemio',
+    pattern: 'calf-straight', equipment: ['manubri','rialzo'],
     regions: ['achille', 'polpaccio'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -640,6 +1154,7 @@ const EXERCISES = {
     short: 'Calf seduto',
     why: 'Ginocchio flesso: il gastrocnemio si accorcia e il soleo diventa il motore. È l\'unico slot che allena davvero il soleo.',
     focus: 'calf', quality: 'soleo',
+    pattern: 'calf-bent', equipment: ['bilanciere','panca','dischi'],
     regions: ['achille', 'polpaccio', 'ginocchio'],
     unilateral: false,
     metrics: ['weightKg', 'reps'],
@@ -663,6 +1178,7 @@ const EXERCISES = {
     short: 'Calf metabolico',
     why: 'Serie lunghe vicino al cedimento: aggiunge volume al polpaccio senza aggiungere carico al tendine già caricato nello slot 04.',
     focus: 'calf', quality: 'gastrocnemio',
+    pattern: 'calf-straight', equipment: ['corpo-libero'],
     regions: ['achille', 'polpaccio'],
     unilateral: true,
     metrics: ['reps'],
@@ -685,6 +1201,7 @@ const EXERCISES = {
     short: 'Isometrie Achille',
     why: 'Il tendine si adatta a tensioni alte mantenute qualche secondo, non al volume. Protocollo brevissimo: circa 1 minuto di tensione utile per lato.',
     focus: 'calf', quality: 'tendine',
+    pattern: 'tendon-iso', equipment: ['manubri','corpo-libero'],
     regions: ['achille'],
     unilateral: true,
     metrics: ['weightKg', 'seconds'],
@@ -708,6 +1225,7 @@ const EXERCISES = {
     short: 'Tibiali',
     why: 'Bilancia la caviglia rispetto al lavoro di polpaccio e corsa. Evidenza diretta limitata, costo quasi nullo, tolleranza alta.',
     focus: 'calf', quality: 'tibiale',
+    pattern: 'ankle-dorsi', equipment: ['muro','corpo-libero'],
     regions: ['ginocchio'],
     unilateral: false,
     metrics: ['reps'],
@@ -730,6 +1248,7 @@ const EXERCISES = {
     short: 'Dead Hang',
     why: 'Presa di sostegno pura, la qualità che stavi perdendo da dicembre. Isometrica: si allena isometricamente.',
     focus: 'grip', quality: 'sostegno',
+    pattern: 'grip-support', equipment: ['sbarra','cintura'],
     regions: ['dita', 'gomito', 'spalla'],
     unilateral: false,
     metrics: ['weightKg', 'seconds'],
@@ -751,6 +1270,7 @@ const EXERCISES = {
     short: 'Pinch',
     why: 'La presa a pizzico (dita contro pollice) non viene allenata da nessun altro esercizio del programma. È la qualità più scoperta.',
     focus: 'grip', quality: 'pinch',
+    pattern: 'grip-pinch', equipment: ['dischi'],
     regions: ['dita', 'polso'],
     unilateral: true,
     metrics: ['weightKg', 'seconds'],
@@ -773,6 +1293,7 @@ const EXERCISES = {
     short: 'Farmer pesante',
     why: 'Recupera l\'estremo pesante della presa di sostegno, che avevi fino a dicembre e che i carry da 20 kg x 400 m non allenano più.',
     focus: 'grip', quality: 'sostegno',
+    pattern: 'carry', equipment: ['manubri','kettlebell'],
     regions: ['dita', 'gomito', 'schiena'],
     unilateral: false,
     metrics: ['weightKg', 'meters'],
@@ -795,6 +1316,7 @@ const EXERCISES = {
     short: 'Farmer lungo',
     why: 'Resistenza di presa e capacità di lavoro. Qualità diversa dalla forza di presa: entrambe servono, ma non si sostituiscono.',
     focus: 'grip', quality: 'resistenza',
+    pattern: 'carry', equipment: ['manubri','kettlebell'],
     regions: ['dita', 'gomito'],
     unilateral: false,
     metrics: ['weightKg', 'meters'],
@@ -815,6 +1337,7 @@ const EXERCISES = {
     short: 'Estensori polso',
     why: 'Contrappeso agli altri quattro esercizi di presa, che caricano tutti il lato flessorio. È il lato del gomito che protesta per primo quando il volume di presa sale.',
     focus: 'grip', quality: 'estensori/supinazione',
+    pattern: 'grip-wrist-ext', equipment: ['manubri'],
     regions: ['gomito', 'polso'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -838,6 +1361,7 @@ const EXERCISES = {
     short: 'Arm wrestling',
     why: 'Pronazione, flessione di polso e chiusura delle dita sotto tensione: l\'unico esercizio del programma che allena il polso in rotazione. Fermo da febbraio.',
     focus: 'grip', quality: 'polso/pronazione',
+    pattern: 'grip-wrist-flex', equipment: ['manubri','panca'],
     regions: ['polso', 'gomito'],
     unilateral: true,
     metrics: ['weightKg', 'reps'],
@@ -859,7 +1383,8 @@ const EXERCISES = {
   'dip-weighted': {
     id: 'dip-weighted', name: 'Dip zavorrati', short: 'Dip',
     why: 'La tua spinta più forte. Un\'esposizione pesante per rotazione basta a mantenerla e a farla salire.',
-    focus: 'strength', quality: 'spinta', regions: ['spalla', 'gomito'], unilateral: false,
+    focus: 'strength', quality: 'spinta',
+    pattern: 'push-vert', equipment: ['parallele','cintura'], regions: ['spalla', 'gomito'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [4, 6], rir: [1, 2], rest: 180, tempo: 'discesa controllata, ROM pieno' },
     progression: { type: 'double', loadStep: 2, unit: 'kg' },
@@ -872,7 +1397,8 @@ const EXERCISES = {
   'chinup-weighted': {
     id: 'chinup-weighted', name: 'Trazione supina', short: 'Trazione',
     why: 'Tirata verticale + carico sulla presa a corpo pieno. Ricostruiamo il ROM completo prima di rimettere zavorra.',
-    focus: 'strength', quality: 'tirata', regions: ['gomito', 'spalla', 'dita'], unilateral: false,
+    focus: 'strength', quality: 'tirata',
+    pattern: 'pull-vert', equipment: ['sbarra','cintura'], regions: ['gomito', 'spalla', 'dita'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [6, 10], rir: [1, 2], rest: 180, tempo: 'braccia distese in basso ogni ripetizione' },
     progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
@@ -885,7 +1411,8 @@ const EXERCISES = {
   'rdl-barbell': {
     id: 'rdl-barbell', name: 'Stacco Rumeno con bilanciere', short: 'RDL',
     why: 'La tua catena posteriore è l\'area più allenata e più progressiva: un\'esposizione per rotazione la mantiene senza costare recupero.',
-    focus: 'strength', quality: 'hinge', regions: ['schiena', 'ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'hinge',
+    pattern: 'hinge', equipment: ['bilanciere'], regions: ['schiena', 'ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [6, 10], rir: [2, 3], rest: 180, tempo: '3s in discesa' },
     progression: { type: 'double', loadStep: 2, unit: 'kg' },
@@ -898,7 +1425,8 @@ const EXERCISES = {
   'split-squat': {
     id: 'split-squat', name: 'Split Squat con manubri', short: 'Split Squat',
     why: 'Forza monopodalica e controllo del ginocchio a ROM ampio, senza il costo sistemico dello squat pesante.',
-    focus: 'strength', quality: 'monopodalico', regions: ['ginocchio'], unilateral: true,
+    focus: 'strength', quality: 'monopodalico',
+    pattern: 'lunge', equipment: ['manubri'], regions: ['ginocchio'], unilateral: true,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [8, 12], rir: [2, 3], rest: 120, tempo: 'discesa 3s, ROM il più profondo che controlli' },
     progression: { type: 'double', loadStep: 2.5, unit: 'kg' },
@@ -911,7 +1439,8 @@ const EXERCISES = {
   'reverse-nordic': {
     id: 'reverse-nordic', name: 'Reverse Nordic', short: 'Reverse Nordic',
     why: 'Quadricipite a lunghezza estrema e tolleranza del ginocchio in flessione caricata. Corpo libero, costo zero.',
-    focus: 'strength', quality: 'quadricipite', regions: ['ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'quadricipite',
+    pattern: 'knee-ext', equipment: ['corpo-libero'], regions: ['ginocchio'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [5, 10], rir: [2, 3], rest: 90, tempo: 'discesa 4s, risalita controllata' },
     progression: { type: 'reps', repStep: 1, unit: 'reps' },
@@ -924,7 +1453,8 @@ const EXERCISES = {
   'kb-swing': {
     id: 'kb-swing', name: 'Kettlebell Swing', short: 'KB Swing',
     why: 'Potenza dell\'anca e condizionamento in un solo gesto. Con un solo kettlebell la progressione è per ripetizioni e densita\'.',
-    focus: 'strength', quality: 'potenza', regions: ['schiena'], unilateral: false,
+    focus: 'strength', quality: 'potenza',
+    pattern: 'hip-power', equipment: ['kettlebell'], regions: ['schiena'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [20, 30], rir: [2, 3], rest: 90, tempo: 'esplosivo in salita, respiro alla chiusura' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -937,7 +1467,8 @@ const EXERCISES = {
   'goblet-squat': {
     id: 'goblet-squat', name: 'Goblet Squat', short: 'Goblet',
     why: 'Accosciata profonda a carico basso: mantiene il pattern di squat e la mobilità di caviglia senza affaticare.',
-    focus: 'strength', quality: 'squat', regions: ['ginocchio'], unilateral: false,
+    focus: 'strength', quality: 'squat',
+    pattern: 'squat', equipment: ['kettlebell'], regions: ['ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 3, repRange: [15, 25], rir: [2, 3], rest: 90, tempo: 'pausa 1s in basso' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -949,7 +1480,8 @@ const EXERCISES = {
   'sled-drag-push': {
     id: 'sled-drag-push', name: 'Slitta: trascinamento indietro + spinta', short: 'Slitta',
     why: 'Lavoro concentrico quasi puro: carica ginocchia e motore senza generare indolenzimento. Ideale con poco sonno.',
-    focus: 'endurance', quality: 'motore', regions: ['ginocchio'], unilateral: false,
+    focus: 'endurance', quality: 'motore',
+    pattern: 'sled', equipment: ['slitta'], regions: ['ginocchio'], unilateral: false,
     metrics: ['weightKg', 'reps'],
     // secondsPerRep: una "ripetizione" qui e' un viaggio andata+ritorno, non
     // una ripetizione da 4 secondi. Senza questo, la stima della sessione
@@ -966,7 +1498,8 @@ const EXERCISES = {
   'zone2-run': {
     id: 'zone2-run', name: 'Corsa facile (Zona 2)', short: 'Corsa Z2',
     why: 'Base aerobica. Deve restare conversazionale: se diventa dura interferisce con il lavoro di forza della rotazione.',
-    focus: 'endurance', quality: 'aerobico', regions: ['achille', 'ginocchio'], unilateral: false,
+    focus: 'endurance', quality: 'aerobico',
+    pattern: 'aerobic', equipment: ['corpo-libero','tapis'], regions: ['achille', 'ginocchio'], unilateral: false,
     metrics: ['seconds', 'meters'],
     prescription: { sets: 1, timeRange: [1200, 1800], rest: 0, tempo: 'devi poter parlare a frasi intere' },
     progression: { type: 'time', timeStep: 120, unit: 's' },
@@ -979,7 +1512,8 @@ const EXERCISES = {
   'bike-recovery': {
     id: 'bike-recovery', name: 'Cyclette facile', short: 'Cyclette',
     why: 'Circolazione e recupero attivo a impatto zero. Non deve essere un allenamento.',
-    focus: 'endurance', quality: 'recupero', regions: [], unilateral: false,
+    focus: 'endurance', quality: 'recupero',
+    pattern: 'aerobic', equipment: ['cyclette'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [900, 1500], rest: 0, tempo: 'resistenza bassa, cadenza alta' },
     progression: { type: 'time', timeStep: 120, unit: 's' },
@@ -991,7 +1525,8 @@ const EXERCISES = {
   'walk-warmup': {
     id: 'walk-warmup', name: 'Camminata di riscaldamento', short: 'Camminata',
     why: 'Prepara caviglie e Achille prima della corsa.',
-    focus: 'endurance', quality: 'riscaldamento', regions: [], unilateral: false,
+    focus: 'endurance', quality: 'riscaldamento',
+    pattern: 'aerobic', equipment: ['corpo-libero','tapis'], regions: [], unilateral: false,
     metrics: ['seconds', 'meters'],
     prescription: { sets: 1, timeRange: [240, 360], rest: 0, tempo: 'progressiva' },
     progression: { type: 'fixed' },
@@ -1002,7 +1537,8 @@ const EXERCISES = {
   'upper-warmup': {
     id: 'upper-warmup', name: 'Riscaldamento parte alta', short: 'Warm-up',
     why: 'Spalle e gomiti pronti prima di dip e trazioni.',
-    focus: 'mobility', quality: 'riscaldamento', regions: [], unilateral: false,
+    focus: 'mobility', quality: 'riscaldamento',
+    pattern: 'warmup', equipment: ['corpo-libero'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [300, 300], rest: 0, tempo: 'circonduzioni, scapole, band o expander leggero' },
     progression: { type: 'fixed' },
@@ -1013,7 +1549,8 @@ const EXERCISES = {
   'external-rotation': {
     id: 'external-rotation', name: 'Rotazione esterna spalla', short: 'Rot. esterna',
     why: 'Contrappeso al volume di spinta dei dip. Costo minimo, valore preventivo plausibile.',
-    focus: 'mobility', quality: 'spalla', regions: ['spalla'], unilateral: true,
+    focus: 'mobility', quality: 'spalla',
+    pattern: 'shoulder-care', equipment: ['dischi','manubri'], regions: ['spalla'], unilateral: true,
     metrics: ['weightKg', 'reps'],
     prescription: { sets: 2, repRange: [10, 15], rir: [3, 4], rest: 45, tempo: 'lento' },
     progression: { type: 'double', loadStep: 1.25, unit: 'kg' },
@@ -1025,7 +1562,8 @@ const EXERCISES = {
   'pushup-decline': {
     id: 'pushup-decline', name: 'Piegamenti declinati', short: 'Piegamenti',
     why: 'Volume di spinta a costo articolare basso nella sessione di recupero.',
-    focus: 'strength', quality: 'spinta', regions: ['spalla'], unilateral: false,
+    focus: 'strength', quality: 'spinta',
+    pattern: 'push-horiz', equipment: ['corpo-libero'], regions: ['spalla'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [8, 15], rir: [2, 3], rest: 60, tempo: 'controllato' },
     progression: { type: 'reps', repStep: 1, unit: 'reps' },
@@ -1036,7 +1574,8 @@ const EXERCISES = {
   'side-plank': {
     id: 'side-plank', name: 'Plank laterale', short: 'Side Plank',
     why: 'Stabilità laterale del tronco, utile ai carry pesanti.',
-    focus: 'core', quality: 'tronco', regions: ['spalla'], unilateral: true,
+    focus: 'core', quality: 'tronco',
+    pattern: 'core-lat', equipment: ['corpo-libero'], regions: ['spalla'], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 2, timeRange: [30, 60], rest: 45, tempo: 'fianco alto, non collassato' },
     progression: { type: 'time', timeStep: 5, unit: 's' },
@@ -1049,7 +1588,8 @@ const EXERCISES = {
   'breathing-9090': {
     id: 'breathing-9090', name: '90/90 Breathing', short: '90/90',
     why: 'Riporta la gabbia toracica in posizione e riduce il tono lombare dopo otto ore alla scrivania.',
-    focus: 'mobility', quality: 'postura', regions: [], unilateral: false,
+    focus: 'mobility', quality: 'postura',
+    pattern: 'breathing', equipment: ['muro','corpo-libero'], regions: [], unilateral: false,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [90, 120], rest: 0, tempo: 'espirazione lunga, 4s dentro / 8s fuori' },
     progression: { type: 'fixed' },
@@ -1061,7 +1601,8 @@ const EXERCISES = {
   'dead-bug': {
     id: 'dead-bug', name: 'Dead Bug', short: 'Dead Bug',
     why: 'Controllo del tronco contro estensione lombare: sostiene carry e stacchi.',
-    focus: 'core', quality: 'tronco', regions: ['schiena'], unilateral: false,
+    focus: 'core', quality: 'tronco',
+    pattern: 'core-anti-ext', equipment: ['corpo-libero'], regions: ['schiena'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [20, 40], rir: [2, 3], rest: 45, tempo: 'lento, schiena sempre a terra' },
     progression: { type: 'reps', repStep: 4, unit: 'reps' },
@@ -1072,7 +1613,8 @@ const EXERCISES = {
   'glute-bridge': {
     id: 'glute-bridge', name: 'Ponte glutei', short: 'Ponte',
     why: 'Estensione d\'anca e apertura dei flessori, il contrario della sedia.',
-    focus: 'mobility', quality: 'anca', regions: ['schiena'], unilateral: false,
+    focus: 'mobility', quality: 'anca',
+    pattern: 'hip-ext', equipment: ['corpo-libero'], regions: ['schiena'], unilateral: false,
     metrics: ['reps'],
     prescription: { sets: 2, repRange: [15, 25], rir: [2, 3], rest: 45, tempo: 'pausa 2s in alto' },
     progression: { type: 'reps', repStep: 2, unit: 'reps' },
@@ -1083,7 +1625,8 @@ const EXERCISES = {
   'hipflexor-stretch': {
     id: 'hipflexor-stretch', name: 'Allungamento flessori dell\'anca in ginocchio', short: 'Flessori anca',
     why: 'Contrasto diretto alla postura seduta prolungata.',
-    focus: 'mobility', quality: 'anca', regions: [], unilateral: true,
+    focus: 'mobility', quality: 'anca',
+    pattern: 'mobility-hip', equipment: ['corpo-libero'], regions: [], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [30, 45], rest: 0, tempo: 'per lato, gluteo attivo' },
     progression: { type: 'fixed' },
@@ -1094,7 +1637,8 @@ const EXERCISES = {
   'single-leg-balance': {
     id: 'single-leg-balance', name: 'Equilibrio monopodalico', short: 'Equilibrio',
     why: 'Caviglia e piede: la base di tutto il lavoro di polpaccio e corsa.',
-    focus: 'mobility', quality: 'caviglia', regions: [], unilateral: true,
+    focus: 'mobility', quality: 'caviglia',
+    pattern: 'balance', equipment: ['corpo-libero'], regions: [], unilateral: true,
     metrics: ['seconds'],
     prescription: { sets: 1, timeRange: [45, 90], rest: 0, tempo: 'per lato' },
     progression: { type: 'time', timeStep: 10, unit: 's' },
@@ -1102,6 +1646,15 @@ const EXERCISES = {
     cues: ['A 90s pulito, chiudi gli occhi e riparti da 30s.'], alt: null
   }
 };
+
+/* -----------------------------------------------------------------------------
+   CATALOGO COMPLETO
+   La rotazione consigliata usa BASE_EXERCISES. ALTERNATIVES contiene esercizi
+   che non fanno parte del programma di partenza ma che puoi scegliere quando
+   ne sostituisci uno: il motore li tratta esattamente allo stesso modo.
+   -------------------------------------------------------------------------- */
+
+const EXERCISES = { ...BASE_EXERCISES, ...ALTERNATIVES };
 
 /* -----------------------------------------------------------------------------
    ROTAZIONE
@@ -1240,7 +1793,7 @@ const SEED_PROFILE = {
   notes: 'Sonno tipico 5h30-6h30. Sedute compatte. Rotazione, non calendario.'
 };
 
-return { EXERCISES, PROGRAM_VERSION, REGIONS, ROTATION, SEED_PROFILE, TEST_BATTERY, TEST_INTERVAL_DAYS, TEST_INTERVAL_SESSIONS };
+return { ALTERNATIVES, EXERCISES, PROGRAM_VERSION, REGIONS, ROTATION, SEED_PROFILE, TEST_BATTERY, TEST_INTERVAL_DAYS, TEST_INTERVAL_SESSIONS };
 })();
 
 /* ===== db.js ===== */
@@ -1521,6 +2074,468 @@ async function destroy() {
 return { DB_NAME, DB_VERSION, SCHEMA_VERSION, STORES, clearStores, del, destroy, dumpAll, get, getAll, getAllBy, getMeta, open, put, putMany, requestPersistence, restoreAll, setMeta, storageEstimate, todayISO, uid };
 })();
 
+/* ===== customization.js ===== */
+const __M_customization = (function () {
+/* =============================================================================
+   DISCOBOLO — customization.js
+   IL PROGRAMMA CONSIGLIATO E IL PROGRAMMA CHE FAI DAVVERO
+
+   Il programma in program.js resta la configurazione costruita sulle prove
+   scientifiche: è il punto di partenza consigliato, e non viene mai riscritto.
+
+   Questo modulo aggiunge sopra un secondo strato: le tue modifiche.
+   Sono due cose separate di proposito.
+
+     program.js          ciò che sarebbe consigliabile   (non cambia mai)
+     personalizzazioni   ciò che hai deciso di fare      (comanda)
+
+   Il motore lavora sempre sul risultato della sovrapposizione. Questo permette
+   tre cose che un semplice "modifica il programma" non permetterebbe:
+
+   1. sapere sempre quanto ti sei allontanato dal consiglio, e in cosa;
+   2. tornare alla configurazione originale senza aver perso niente;
+   3. non toccare lo storico. Le sessioni già fatte restano quello che sono
+      state: le personalizzazioni valgono da adesso in avanti.
+
+   Modulo PURO: nessun DOM, nessuna scrittura su database. Riceve dati,
+   restituisce dati. Per questo è testabile in Node senza browser.
+   ========================================================================== */
+
+const { EXERCISES, ROTATION } = __M_program;
+const CUSTOM_VERSION = 1;
+
+/** Personalizzazioni vuote: l'app parte da qui, cioè dal programma consigliato. */
+function emptyCustom() {
+  return { version: CUSTOM_VERSION, updatedAt: null, params: {}, slots: {} };
+}
+
+/**
+ * Ripulisce quello che arriva dal database o da un backup.
+ * Un file manomesso, un backup di una versione futura o un esercizio che non
+ * esiste più non devono mandare in errore l'app: quello che non si riconosce
+ * viene semplicemente ignorato.
+ */
+function normalizeCustom(raw) {
+  const out = emptyCustom();
+  if (!raw || typeof raw !== 'object') return out;
+  out.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : null;
+
+  if (raw.params && typeof raw.params === 'object') {
+    for (const [id, p] of Object.entries(raw.params)) {
+      if (!EXERCISES[id] || !p || typeof p !== 'object') continue;
+      const clean = {};
+      for (const k of ['sets', 'rest', 'reps', 'holdSeconds']) {
+        if (Number.isFinite(Number(p[k]))) clean[k] = Number(p[k]);
+      }
+      for (const k of ['repRange', 'timeRange', 'distRange']) {
+        const v = p[k];
+        if (Array.isArray(v) && v.length === 2 && v.every(x => Number.isFinite(Number(x)))) {
+          const lo = Number(v[0]), hi = Number(v[1]);
+          if (lo > 0 && hi >= lo) clean[k] = [lo, hi];
+        }
+      }
+      if (Object.keys(clean).length) out.params[id] = clean;
+    }
+  }
+
+  if (raw.slots && typeof raw.slots === 'object') {
+    for (const [slotId, sc] of Object.entries(raw.slots)) {
+      if (!ROTATION.some(s => s.id === slotId) || !sc || typeof sc !== 'object') continue;
+      const clean = { replace: {}, removed: [], added: [] };
+      if (sc.replace && typeof sc.replace === 'object') {
+        for (const [from, to] of Object.entries(sc.replace)) {
+          if (EXERCISES[from] && EXERCISES[to] && from !== to) clean.replace[from] = to;
+        }
+      }
+      if (Array.isArray(sc.removed)) {
+        clean.removed = sc.removed.filter(id => typeof id === 'string' && EXERCISES[id]);
+      }
+      if (Array.isArray(sc.added)) {
+        clean.added = sc.added
+          .filter(b => b && EXERCISES[b.exerciseId])
+          .map(b => ({
+            exerciseId: b.exerciseId,
+            tag: typeof b.tag === 'string' ? b.tag : null,
+            optional: !!b.optional
+          }));
+      }
+      if (Object.keys(clean.replace).length || clean.removed.length || clean.added.length) {
+        out.slots[slotId] = clean;
+      }
+    }
+  }
+  return out;
+}
+
+/* --- lettura dello stato ---------------------------------------------------- */
+
+function slotCustom(custom, slotId) {
+  const c = (custom && custom.slots && custom.slots[slotId]) || null;
+  return { replace: (c && c.replace) || {}, removed: (c && c.removed) || [], added: (c && c.added) || [] };
+}
+
+/** Vero se qualcosa è stato personalizzato, in generale o su uno slot preciso. */
+function isCustomized(custom, slotId = null) {
+  if (!custom) return false;
+  if (slotId == null) {
+    return Object.keys(custom.params || {}).length > 0 || Object.keys(custom.slots || {}).length > 0;
+  }
+  const sc = slotCustom(custom, slotId);
+  if (Object.keys(sc.replace).length || sc.removed.length || sc.added.length) return true;
+  // conta anche un parametro cambiato su un esercizio presente in questo slot
+  return effectiveBlocks(slotId, custom)
+    .some(b => (custom.params || {})[b.exerciseId]);
+}
+
+/* --- sovrapposizione: esercizio --------------------------------------------- */
+
+/**
+ * L'esercizio come lo farai davvero: definizione originale più i parametri che
+ * hai cambiato. La definizione in program.js non viene mai modificata.
+ */
+function effectiveExercise(exerciseId, custom) {
+  const base = EXERCISES[exerciseId];
+  if (!base) return null;
+  const p = custom && custom.params && custom.params[exerciseId];
+  if (!p) return base;
+  return {
+    ...base,
+    prescription: { ...base.prescription, ...p },
+    customized: true
+  };
+}
+
+/* --- sovrapposizione: composizione dello slot -------------------------------- */
+
+/**
+ * I blocchi dello slot dopo sostituzioni, rimozioni e aggiunte.
+ * L'ordine originale viene rispettato; gli esercizi aggiunti vanno in fondo.
+ */
+function effectiveBlocks(slotId, custom) {
+  const slot = ROTATION.find(s => s.id === slotId);
+  if (!slot) return [];
+  const sc = slotCustom(custom, slotId);
+
+  const out = [];
+  for (const b of slot.blocks) {
+    if (sc.removed.includes(b.exerciseId)) continue;
+    const finalId = sc.replace[b.exerciseId] || b.exerciseId;
+    if (!EXERCISES[finalId]) continue;
+    out.push({
+      ...b,
+      exerciseId: finalId,
+      replacedFrom: sc.replace[b.exerciseId] ? b.exerciseId : null
+    });
+  }
+  for (const a of sc.added) {
+    if (out.some(b => b.exerciseId === a.exerciseId)) continue;   // niente doppioni
+    out.push({ ...a, added: true });
+  }
+  return out;
+}
+
+/** Lo slot come lo farai davvero. */
+function effectiveSlot(slotId, custom) {
+  const slot = ROTATION.find(s => s.id === slotId);
+  if (!slot) return null;
+  return { ...slot, blocks: effectiveBlocks(slotId, custom), customized: isCustomized(custom, slotId) };
+}
+
+/** Tutti gli esercizi che compaiono davvero nel programma personalizzato. */
+function effectiveCatalogInUse(custom) {
+  const ids = new Set();
+  for (const s of ROTATION) for (const b of effectiveBlocks(s.id, custom)) ids.add(b.exerciseId);
+  return [...ids].map(id => effectiveExercise(id, custom)).filter(Boolean);
+}
+
+/* --- modifiche -------------------------------------------------------------- */
+
+const withStamp = (c) => ({ ...c, version: CUSTOM_VERSION, updatedAt: new Date().toISOString() });
+
+function ensureSlot(custom, slotId) {
+  const next = { ...custom, slots: { ...custom.slots } };
+  next.slots[slotId] = {
+    replace: { ...slotCustom(custom, slotId).replace },
+    removed: [...slotCustom(custom, slotId).removed],
+    added: [...slotCustom(custom, slotId).added]
+  };
+  return next;
+}
+
+/** Sostituisce un esercizio in uno slot. Lo storico non viene toccato. */
+function replaceExercise(custom, slotId, fromId, toId) {
+  if (!EXERCISES[toId] || fromId === toId) return custom;
+  const next = ensureSlot(custom, slotId);
+  const sc = next.slots[slotId];
+
+  // se si sostituisce qualcosa che era stato aggiunto, si cambia lì
+  const iAdded = sc.added.findIndex(a => a.exerciseId === fromId);
+  if (iAdded >= 0) {
+    sc.added[iAdded] = { ...sc.added[iAdded], exerciseId: toId };
+    return cleanup(withStamp(next), slotId);
+  }
+
+  // altrimenti si punta all'esercizio ORIGINALE dello slot, non a quello
+  // attualmente visibile: così sostituire due volte non crea una catena
+  const slot = ROTATION.find(s => s.id === slotId);
+  const originale = slot.blocks.find(b => b.exerciseId === fromId)
+    ? fromId
+    : Object.keys(sc.replace).find(k => sc.replace[k] === fromId);
+  if (!originale) return custom;
+
+  if (originale === toId) delete sc.replace[originale];   // tornato all'originale
+  else sc.replace[originale] = toId;
+  sc.removed = sc.removed.filter(id => id !== originale);
+  return cleanup(withStamp(next), slotId);
+}
+
+/** Toglie un esercizio dallo slot. Resta nel catalogo e si può rimettere. */
+function removeExercise(custom, slotId, exerciseId) {
+  const next = ensureSlot(custom, slotId);
+  const sc = next.slots[slotId];
+
+  const iAdded = sc.added.findIndex(a => a.exerciseId === exerciseId);
+  if (iAdded >= 0) { sc.added.splice(iAdded, 1); return cleanup(withStamp(next), slotId); }
+
+  const slot = ROTATION.find(s => s.id === slotId);
+  const originale = slot.blocks.find(b => b.exerciseId === exerciseId)
+    ? exerciseId
+    : Object.keys(sc.replace).find(k => sc.replace[k] === exerciseId);
+  if (!originale) return custom;
+
+  delete sc.replace[originale];
+  if (!sc.removed.includes(originale)) sc.removed.push(originale);
+  return cleanup(withStamp(next), slotId);
+}
+
+/** Aggiunge un esercizio in fondo allo slot. */
+function addExercise(custom, slotId, exerciseId, opts = {}) {
+  if (!EXERCISES[exerciseId]) return custom;
+  if (effectiveBlocks(slotId, custom).some(b => b.exerciseId === exerciseId)) return custom;
+  const next = ensureSlot(custom, slotId);
+  const sc = next.slots[slotId];
+
+  // se era un esercizio originale che avevi tolto, basta rimetterlo
+  const iRimosso = sc.removed.indexOf(exerciseId);
+  if (iRimosso >= 0) { sc.removed.splice(iRimosso, 1); return cleanup(withStamp(next), slotId); }
+
+  const ex = EXERCISES[exerciseId];
+  sc.added.push({
+    exerciseId,
+    tag: opts.tag !== undefined ? opts.tag : (ex.focus === 'calf' ? 'POLPACCI' : ex.focus === 'grip' ? 'PRESA' : null),
+    optional: !!opts.optional
+  });
+  return cleanup(withStamp(next), slotId);
+}
+
+/** Cambia i parametri di un esercizio: serie, ripetizioni, durata, recupero. */
+function setParams(custom, exerciseId, params) {
+  if (!EXERCISES[exerciseId]) return custom;
+  const base = EXERCISES[exerciseId].prescription;
+  const clean = {};
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v == null) continue;
+    if (['sets', 'rest', 'reps', 'holdSeconds'].includes(k)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) clean[k] = n;
+    } else if (['repRange', 'timeRange', 'distRange'].includes(k)) {
+      if (Array.isArray(v) && v.length === 2) {
+        const lo = Number(v[0]), hi = Number(v[1]);
+        if (Number.isFinite(lo) && Number.isFinite(hi) && lo > 0 && hi >= lo) clean[k] = [lo, hi];
+      }
+    }
+  }
+  // se un valore torna identico all'originale, non è più una personalizzazione
+  for (const k of Object.keys(clean)) {
+    if (JSON.stringify(clean[k]) === JSON.stringify(base[k])) delete clean[k];
+  }
+  const next = { ...custom, params: { ...custom.params } };
+  if (Object.keys(clean).length) next.params[exerciseId] = clean;
+  else delete next.params[exerciseId];
+  return withStamp(next);
+}
+
+/** Toglie ogni personalizzazione da uno slot: torna al programma consigliato. */
+function resetSlot(custom, slotId) {
+  const next = { ...custom, slots: { ...custom.slots }, params: { ...custom.params } };
+  const idsPrima = effectiveBlocks(slotId, custom).map(b => b.exerciseId);
+  delete next.slots[slotId];
+  // si tolgono anche i parametri degli esercizi che restano solo in questo slot
+  const altrove = new Set();
+  for (const s of ROTATION) {
+    if (s.id === slotId) continue;
+    for (const b of effectiveBlocks(s.id, next)) altrove.add(b.exerciseId);
+  }
+  for (const id of idsPrima) if (!altrove.has(id)) delete next.params[id];
+  return withStamp(next);
+}
+
+/** Toglie ogni personalizzazione. Lo storico degli allenamenti non si tocca. */
+function resetAll() {
+  return withStamp(emptyCustom());
+}
+
+/** Elimina le voci diventate vuote, così il salvataggio non accumula scorie. */
+function cleanup(custom, slotId) {
+  const sc = custom.slots[slotId];
+  if (sc && !Object.keys(sc.replace).length && !sc.removed.length && !sc.added.length) {
+    const slots = { ...custom.slots };
+    delete slots[slotId];
+    return { ...custom, slots };
+  }
+  return custom;
+}
+
+/* --- alternative compatibili -------------------------------------------------
+   La scienza guida, non blocca: l'app dice in una riga cosa cambia, poi
+   decidi tu. Nessun muro, nessuna conferma da firmare.
+   -------------------------------------------------------------------------- */
+
+const NOME_FOCUS = {
+  calf: 'polpacci', grip: 'presa', strength: 'forza',
+  endurance: 'motore aerobico', core: 'tronco', mobility: 'mobilità'
+};
+
+/**
+ * Quanto un esercizio sostituisce bene un altro, da 0 a 100, e la riga di
+ * testo che l'app mostra. Il punteggio serve solo a ORDINARE le proposte:
+ * qualunque esercizio del catalogo resta scegliibile.
+ */
+function compatibility(fromId, toId) {
+  const a = EXERCISES[fromId], b = EXERCISES[toId];
+  if (!a || !b) return { score: 0, level: 'diverso', note: '' };
+
+  let score = 0;
+  if (b.altOf === fromId || a.altOf === toId) score += 30;   // erano già variante l'uno dell'altro
+  if (a.focus === b.focus) score += 25;
+  if (a.quality === b.quality) score += 25;
+  if (a.pattern === b.pattern) score += 15;
+  if (a.unilateral === b.unilateral) score += 3;
+  const metricheUguali = JSON.stringify([...a.metrics].sort()) === JSON.stringify([...b.metrics].sort());
+  if (metricheUguali) score += 2;
+
+  let level, note;
+  if (a.focus === b.focus && a.quality === b.quality) {
+    level = 'mantiene';
+    note = 'Mantiene la stessa funzione nel programma.';
+  } else if (a.focus === b.focus) {
+    level = 'compatibile';
+    note = `Resta lavoro di ${NOME_FOCUS[b.focus] || b.focus}, ma cambia qualità: da ${a.quality} a ${b.quality}.`;
+  } else {
+    level = 'diverso';
+    note = `Riduce il lavoro specifico su ${NOME_FOCUS[a.focus] || a.focus} e lo sposta su ${NOME_FOCUS[b.focus] || b.focus}.`;
+  }
+
+  // avvertimenti aggiuntivi, brevissimi e solo quando servono davvero
+  const extra = [];
+  if (a.unilateral && !b.unilateral) extra.push('Perdi il lavoro sull\'asimmetria destra/sinistra.');
+  if (!a.unilateral && b.unilateral) extra.push('Aggiunge lavoro sull\'asimmetria destra/sinistra.');
+  const nuoveRegioni = (b.regions || []).filter(r => !(a.regions || []).includes(r));
+  if (nuoveRegioni.includes('gomito') && !(a.regions || []).includes('gomito')) {
+    extra.push('Carica anche il gomito.');
+  }
+  if (extra.length) note += ' ' + extra[0];
+
+  return { score, level, note };
+}
+
+/**
+ * Le alternative per sostituire un esercizio, dalla più simile alla più
+ * lontana. Nessun filtro: alla fine dell'elenco ci sono anche le scelte che
+ * cambiano obiettivo, perché la decisione è tua.
+ */
+function candidatesFor(exerciseId, opts = {}) {
+  const { limit = 0, excludeIds = [] } = opts;
+  const esclusi = new Set([exerciseId, ...excludeIds]);
+  const out = [];
+  for (const [id, ex] of Object.entries(EXERCISES)) {
+    if (esclusi.has(id)) continue;
+    const c = compatibility(exerciseId, id);
+    out.push({ id, exercise: ex, ...c });
+  }
+  out.sort((x, y) => y.score - x.score || x.exercise.name.localeCompare(y.exercise.name, 'it'));
+  return limit > 0 ? out.slice(0, limit) : out;
+}
+
+/* --- differenze rispetto al programma consigliato ---------------------------- */
+
+/**
+ * Elenco leggibile di cosa hai cambiato. Serve alla schermata di ripristino:
+ * prima di tornare indietro devi vedere cosa stai per perdere.
+ */
+function describeChanges(custom) {
+  const righe = [];
+  if (!custom) return righe;
+
+  for (const slot of ROTATION) {
+    const sc = slotCustom(custom, slot.id);
+    for (const [from, to] of Object.entries(sc.replace)) {
+      righe.push({ slotId: slot.id, tipo: 'sostituito',
+        testo: `${EXERCISES[from] ? EXERCISES[from].short : from} → ${EXERCISES[to] ? EXERCISES[to].short : to}` });
+    }
+    for (const id of sc.removed) {
+      righe.push({ slotId: slot.id, tipo: 'rimosso',
+        testo: EXERCISES[id] ? EXERCISES[id].short : id });
+    }
+    for (const a of sc.added) {
+      righe.push({ slotId: slot.id, tipo: 'aggiunto',
+        testo: EXERCISES[a.exerciseId] ? EXERCISES[a.exerciseId].short : a.exerciseId });
+    }
+  }
+  for (const id of Object.keys(custom.params || {})) {
+    const ex = EXERCISES[id];
+    righe.push({ slotId: null, tipo: 'parametri', testo: ex ? ex.short : id });
+  }
+  return righe;
+}
+
+/* --- dove è finito un esercizio ---------------------------------------------
+   Le schermate Polpacci e Presa erano scritte sui nomi degli esercizi
+   originali. Se sostituisci il calf in piedi, quella riga non deve diventare
+   «mai registrato»: deve seguire l'esercizio che hai messo al suo posto.
+   -------------------------------------------------------------------------- */
+
+/**
+ * Segue un esercizio del programma consigliato dentro il programma effettivo.
+ * Restituisce { id, status, from }: id è null solo se lo hai tolto ovunque.
+ */
+function resolveExercise(baseId, custom) {
+  if (!custom || !EXERCISES[baseId]) return { id: baseId, status: 'invariato', from: null };
+  let sostituito = null, rimosso = false, presente = false, trovato = false;
+  for (const slot of ROTATION) {
+    if (!slot.blocks.some(b => b.exerciseId === baseId)) continue;
+    trovato = true;
+    const sc = slotCustom(custom, slot.id);
+    if (sc.replace[baseId]) sostituito = sc.replace[baseId];
+    else if (sc.removed.includes(baseId)) rimosso = true;
+    else presente = true;
+  }
+  if (!trovato || presente) return { id: baseId, status: 'invariato', from: null };
+  if (sostituito) return { id: sostituito, status: 'sostituito', from: baseId };
+  if (rimosso) return { id: null, status: 'rimosso', from: baseId };
+  return { id: baseId, status: 'invariato', from: null };
+}
+
+/**
+ * Gli esercizi di un certo obiettivo che hai AGGIUNTO tu e che quindi non
+ * comparirebbero in nessuna schermata di controllo.
+ */
+function addedByFocus(custom, focus) {
+  if (!custom) return [];
+  const base = new Set(ROTATION.flatMap(s => s.blocks.map(b => b.exerciseId)));
+  const out = new Set();
+  for (const slot of ROTATION) {
+    for (const a of slotCustom(custom, slot.id).added) {
+      const ex = EXERCISES[a.exerciseId];
+      if (ex && ex.focus === focus && !base.has(a.exerciseId)) out.add(a.exerciseId);
+    }
+  }
+  return [...out];
+}
+
+return { CUSTOM_VERSION, addExercise, addedByFocus, candidatesFor, compatibility, describeChanges, effectiveBlocks, effectiveCatalogInUse, effectiveExercise, effectiveSlot, emptyCustom, isCustomized, normalizeCustom, removeExercise, replaceExercise, resetAll, resetSlot, resolveExercise, setParams };
+})();
+
 /* ===== training-engine.js ===== */
 const __M_training_engine = (function () {
 /* =============================================================================
@@ -1538,6 +2553,7 @@ const __M_training_engine = (function () {
    ========================================================================== */
 
 const { EXERCISES, ROTATION, TEST_BATTERY, TEST_INTERVAL_SESSIONS, TEST_INTERVAL_DAYS } = __M_program;
+const { effectiveExercise, effectiveBlocks, isCustomized } = __M_customization;
 /* --- arrotondamenti -------------------------------------------------------- */
 
 function roundTo(value, step) {
@@ -1893,6 +2909,23 @@ function computeTarget(exercise, exposures, opts = {}) {
     if (guard.level === 'scarico') sets = Math.max(1, sets - 1);
   }
 
+  /* --- il bersaglio non esce mai dalla forbice prescritta -----------------
+     Serve soprattutto quando la forbice l'hai cambiata tu: se porti la
+     cyclette a 40 minuti, la prima seduta deve proporre 40 minuti, non i 15
+     del punto di partenza scritto nel programma consigliato.
+     Il tetto vale sempre; il pavimento solo alla prima esposizione, perche'
+     altrimenti rialzerebbe un bersaglio abbassato di proposito da un
+     guardrail o da uno scarico.                                            */
+  const forbici = [['reps', p.repRange], ['seconds', p.timeRange], ['meters', p.distRange]];
+  for (const [k, range] of forbici) {
+    if (!range || target[k] == null) continue;
+    // le isometrie a carico calcolano la durata dalle tenute: non e' una forbice
+    if (k === 'seconds' && prog.type === 'load') continue;
+    const [lo, hi] = range;
+    if (target[k] > hi) target[k] = hi;
+    if (!last && target[k] < lo) target[k] = lo;
+  }
+
   // pulizia: niente chiavi undefined o NaN nel target
   for (const k of Object.keys(target)) {
     if (target[k] == null || Number.isNaN(target[k])) delete target[k];
@@ -1936,10 +2969,15 @@ function slotById(id) {
  */
 function buildSession(rotationIndex, allSets, opts = {}) {
   const slot = slotByIndex(rotationIndex);
-  const { readiness = 'medio', flagsNow = [], flagsPrev = [] } = opts;
+  const { readiness = 'medio', flagsNow = [], flagsPrev = [], custom = null } = opts;
 
-  const items = slot.blocks.map(block => {
-    const ex = EXERCISES[block.exerciseId];
+  // Il motore non legge mai il programma consigliato direttamente: legge il
+  // programma EFFETTIVO, cioe' il consigliato piu' le tue modifiche. Senza
+  // personalizzazioni i due coincidono, e non cambia niente.
+  const blocks = custom ? effectiveBlocks(slot.id, custom) : slot.blocks;
+
+  const items = blocks.map(block => {
+    const ex = custom ? effectiveExercise(block.exerciseId, custom) : EXERCISES[block.exerciseId];
     if (!ex) return null;
     const exps = exposuresFor(allSets, ex.id);
     const plan = computeTarget(ex, exps, { readiness, flagsNow, flagsPrev });
@@ -1947,7 +2985,10 @@ function buildSession(rotationIndex, allSets, opts = {}) {
       ...plan,
       exercise: ex,
       tag: block.tag || null,
-      optional: !!block.optional
+      optional: !!block.optional,
+      replacedFrom: block.replacedFrom || null,
+      added: !!block.added,
+      customized: !!ex.customized
     };
   }).filter(Boolean);
 
@@ -1955,7 +2996,7 @@ function buildSession(rotationIndex, allSets, opts = {}) {
   const kept = readiness === 'scarico' ? items.filter(i => !i.optional) : items;
 
   return {
-    slot,
+    slot: { ...slot, blocks, customized: custom ? isCustomized(custom, slot.id) : false },
     rotationIndex: ((rotationIndex % ROTATION.length) + ROTATION.length) % ROTATION.length,
     readiness,
     flags: flagsNow,
@@ -2036,6 +3077,7 @@ const __M_analytics = (function () {
 
 const { EXERCISES, TEST_BATTERY } = __M_program;
 const { exposuresFor, bestOfExposure } = __M_training_engine;
+const { resolveExercise, addedByFocus } = __M_customization;
 const DAY = 86400000;
 
 function daysBetween(isoA, isoB) {
@@ -2283,12 +3325,20 @@ function testsForFocus(tests, battery, focus) {
 
 /* --- riepilogo POLPACCI ---------------------------------------------------- */
 
-function calfSummary(sets, measurements, tests = [], now = new Date()) {
-  const heavy = seriesFor(sets, 'calf-standing-deficit');
-  const soleus = seriesFor(sets, 'calf-seated-barbell');
-  const metabolic = seriesFor(sets, 'calf-metabolic');
-  const tendon = seriesFor(sets, 'achilles-iso');
-  const tib = seriesFor(sets, 'tibialis-raise');
+function calfSummary(sets, measurements, tests = [], now = new Date(), custom = null) {
+  // se hai sostituito un esercizio, la riga segue il sostituto; se lo hai
+  // tolto, la riga resta vuota perche' quel lavoro non lo fai piu'.
+  const via = (id) => { const r = resolveExercise(id, custom); return r.id ? seriesFor(sets, r.id) : []; };
+  const exOf = (id) => { const r = resolveExercise(id, custom); return r.id ? EXERCISES[r.id] : EXERCISES[id]; };
+
+  const heavy = via('calf-standing-deficit');
+  const soleus = via('calf-seated-barbell');
+  const metabolic = via('calf-metabolic');
+  const tendon = via('achilles-iso');
+  const tib = via('tibialis-raise');
+  // il polpaccio che hai aggiunto tu conta come lavoro pesante, non sparisce
+  for (const id of addedByFocus(custom, 'calf')) heavy.push(...seriesFor(sets, id));
+  heavy.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const vol = weeklyDirectSets(sets, 'calf', 28, now);
   const exp = exposureCount(sets, 'calf', 28, now);
@@ -2306,7 +3356,8 @@ function calfSummary(sets, measurements, tests = [], now = new Date()) {
     weeklySets: vol.perWeek, exposures28: exp,
     target: { min: 6, good: 9, max: 12 },     // vedi SCIENTIFIC_BASIS: rese decrescenti oltre ~9-12
     heavy, soleus, metabolic, tendon, tibialis: tib,
-    performanceTrend: trend(stepSeries(EXERCISES['calf-standing-deficit'], heavy)),
+    heavyExercise: exOf('calf-standing-deficit'),
+    performanceTrend: trend(stepSeries(exOf('calf-standing-deficit'), heavy)),
     circumference: {
       series: meas.map(m => ({ date: m.date, L: m.calfL, R: m.calfR })),
       last: lastMeas ? { date: lastMeas.date, L: lastMeas.calfL, R: lastMeas.calfR } : null,
@@ -2322,7 +3373,11 @@ function calfSummary(sets, measurements, tests = [], now = new Date()) {
  * La presa non è una qualità sola: mostriamo le quattro che alleniamo,
  * ognuna con la sua metrica reale. Nessun punteggio unico, nessun radar.
  */
-function gripSummary(sets, measurements, tests = [], now = new Date()) {
+function gripSummary(sets, measurements, tests = [], now = new Date(), custom = null) {
+  const extra = addedByFocus(custom, 'grip').map(id => ({
+    key: 'agg-' + id, label: EXERCISES[id].short, exerciseId: id,
+    metric: EXERCISES[id].metrics[0], aggiunto: true
+  }));
   const qualities = [
     { key: 'sostegno-sbarra', label: 'Sostegno (sbarra)', exerciseId: 'hang-weighted', metric: 'seconds' },
     { key: 'sostegno-carico', label: 'Sostegno (carico pesante)', exerciseId: 'farmer-heavy', metric: 'meters' },
@@ -2330,10 +3385,16 @@ function gripSummary(sets, measurements, tests = [], now = new Date()) {
     { key: 'polso', label: 'Polso e pronazione', exerciseId: 'armwrestling-work', metric: 'reps' },
     { key: 'resistenza', label: 'Resistenza di presa', exerciseId: 'farmer-long', metric: 'meters' }
   ].map(q => {
+    // segue la sostituzione; se l'hai tolto del tutto, la qualita' sparisce
+    const r = resolveExercise(q.exerciseId, custom);
+    if (!r.id) return null;
+    return { ...q, exerciseId: r.id, sostituito: r.status === 'sostituito' };
+  }).filter(Boolean).concat(extra).map(q => {
     const s = seriesFor(sets, q.exerciseId);
     const ex = EXERCISES[q.exerciseId];
     return {
       ...q, exercise: ex, series: s, steps: stepSeries(ex, s),
+      label: (q.sostituito || q.aggiunto) ? ex.short : q.label,
       last: s.length ? s[s.length - 1] : null,
       lastText: s.length ? formatPerf(s[s.length - 1], ex) : '—',
       daysSince: s.length ? daysAgo(s[s.length - 1].date, now) : null,
@@ -2419,7 +3480,7 @@ const __M_export_import = (function () {
 const db = __M_db;
 const { SCHEMA_VERSION } = __M_db;
 const { PROGRAM_VERSION, EXERCISES } = __M_program;
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 /* --- EXPORT ---------------------------------------------------------------- */
 
@@ -2786,6 +3847,7 @@ const __M_ui = (function () {
 
 const { EXERCISES, ROTATION, REGIONS, TEST_BATTERY } = __M_program;
 const A = __M_analytics;
+const { effectiveExercise, effectiveBlocks, isCustomized, candidatesFor, compatibility, describeChanges, setParams, replaceExercise, removeExercise, addExercise, resetSlot, resetAll } = __M_customization;
 /* --- micro-helper di costruzione ------------------------------------------ */
 
 function el(tag, props = {}, children = []) {
@@ -2924,6 +3986,11 @@ function renderHome(ctx) {  // eslint-disable-line complexity
       text: resuming ? 'Riprendi' : 'Inizia' }),
     resuming ? el('div', { class: 'tiny', style: 'margin-top:8px;text-align:center',
       text: 'Sessione già aperta: riprendi da dove eri.' }) : null,
+    // La modifica sta qui, accanto a quello che stai per fare: e' il momento
+    // in cui uno guarda la lista e pensa "questo oggi non lo faccio".
+    el('button', { class: 'btn-ghost btn-block', type: 'button', style: 'margin-top:10px',
+      onclick: () => onGoto('#/modifica'),
+      text: slot.customized ? 'Modifica allenamento · modificato da te' : 'Modifica allenamento' }),
     el('div', { class: 'rotation-strip', 'aria-hidden': 'true' },
       ROTATION.map((s, i) => el('div', {
         class: 'dot' + (s.id === slot.id ? ' now' : (i < ctx.plan.rotationIndex ? ' done' : '')),
@@ -2945,7 +4012,7 @@ function renderHome(ctx) {  // eslint-disable-line complexity
     title: 'Polpacci', onClick: () => onGoto('#/polpacci'),
     value: fmt(calf.weeklySets), unit: 'serie/sett.',
     detail: dosageLabel(calf.weeklySets, calf.target),
-    series: A.stepSeries(EXERCISES['calf-standing-deficit'], calf.heavy),
+    series: A.stepSeries(calf.heavyExercise || EXERCISES['calf-standing-deficit'], calf.heavy),
     trend: calf.performanceTrend
   }));
   grid.appendChild(focusCard({
@@ -3662,7 +4729,347 @@ function renderDiscobolo({ caps, cons, profile }) {
   return root;
 }
 
-return { clear, confirmDialog, el, fmt, formatDate, lastText, measureHistory, relDays, renderCalf, renderDiscobolo, renderGrip, renderHome, renderMeasures, renderReadiness, renderSession, setRow, sparkline, targetText, testCard, toast, trendBadge, updateSessionProgress };
+/* =============================================================================
+   MODIFICA ALLENAMENTO
+   La scienza guida, non blocca. Qui si vede il programma consigliato, si
+   cambia quello che si vuole cambiare, e l'app dice in una riga cosa comporta.
+   Dopo l'avvertimento decide chi si allena. Nessun muro, nessuna conferma da
+   firmare: ogni azione si annulla con un tocco.
+   ========================================================================== */
+
+/** Toast con una via d'uscita: serve a togliere le conferme preventive. */
+function toastUndo(msg, onUndo, ms = 6000) {
+  const old = document.querySelector('.toast:not(#upd-banner)'); if (old) old.remove();
+  const t = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, [
+    el('span', { text: msg }),
+    el('button', {
+      type: 'button', class: 'toast-undo', text: 'Annulla',
+      onclick: () => { t.remove(); onUndo(); }
+    })
+  ]);
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+/** Riga di riepilogo della prescrizione, con i valori davvero in vigore. */
+function prescriptionText(ex) {
+  const p = ex.prescription, bits = [];
+  if (p.sets != null) bits.push(p.sets + (p.sets === 1 ? ' serie' : ' serie'));
+  if (p.repRange) bits.push(`${p.repRange[0]}–${p.repRange[1]} rip`);
+  else if (p.reps != null) bits.push(`${p.reps} × ${p.holdSeconds != null ? p.holdSeconds + 's' : 'rip'}`);
+  if (p.timeRange) {
+    bits.push(p.timeRange[0] === p.timeRange[1]
+      ? A.formatSeconds(p.timeRange[0])
+      : `${A.formatSeconds(p.timeRange[0])}–${A.formatSeconds(p.timeRange[1])}`);
+  }
+  if (p.distRange) {
+    bits.push(p.distRange[0] === p.distRange[1] ? `${p.distRange[0]} m` : `${p.distRange[0]}–${p.distRange[1]} m`);
+  }
+  if (p.rest) bits.push('rec ' + A.formatSeconds(p.rest));
+  return bits.join(' · ');
+}
+
+/** Quali campi ha senso mostrare per QUESTO esercizio, e in che unità. */
+function campiDi(ex) {
+  const p = ex.prescription, out = [];
+  if (p.sets != null) out.push({ key: 'sets', label: 'Serie', kind: 'int', min: 1, max: 12 });
+  if (p.repRange) out.push({ key: 'repRange', label: 'Ripetizioni', kind: 'range', min: 1, max: 200 });
+  else if (p.reps != null) out.push({ key: 'reps', label: 'Ripetizioni per serie', kind: 'int', min: 1, max: 200 });
+  if (p.holdSeconds != null) out.push({ key: 'holdSeconds', label: 'Tenuta (secondi)', kind: 'int', min: 1, max: 120 });
+  if (p.timeRange) {
+    const inMinuti = p.timeRange[1] >= 300;
+    out.push({
+      key: 'timeRange', kind: 'range', scale: inMinuti ? 60 : 1,
+      label: inMinuti ? 'Durata (minuti)' : 'Durata (secondi)',
+      min: 1, max: inMinuti ? 180 : 600,
+      chips: inMinuti ? [20, 30, 40, 60] : null
+    });
+  }
+  if (p.distRange) out.push({ key: 'distRange', label: 'Distanza (metri)', kind: 'range', min: 5, max: 3000 });
+  out.push({ key: 'rest', label: 'Recupero (secondi)', kind: 'int', min: 0, max: 600 });
+  return out;
+}
+
+function numInput(value, { min, max }) {
+  return el('input', {
+    type: 'number', inputmode: 'numeric', class: 'num',
+    min: String(min), max: String(max), step: '1', value: String(value)
+  });
+}
+
+const LIVELLO = {
+  mantiene: { label: 'Stessa funzione', cls: 'pill-verde' },
+  compatibile: { label: 'Compatibile', cls: 'pill-ocra' },
+  diverso: { label: 'Cambia obiettivo', cls: 'pill-sanguigna' }
+};
+
+/**
+ * ctx = { custom, slotId, save(next) → Promise<custom>, onSelectSlot(id), onBack() }
+ * `save` scrive su database e restituisce le personalizzazioni salvate.
+ */
+function renderCustomize(ctx) {
+  let custom = ctx.custom;
+  let slotId = ctx.slotId || ROTATION[0].id;
+  let aperto = null;              // { id, tipo: 'params'|'sostituisci' } oppure { tipo: 'aggiungi' }
+  const root = el('div');
+
+  async function applica(next, msg) {
+    const prima = custom;
+    custom = await ctx.save(next);
+    aperto = null;
+    disegna();
+    if (msg) toastUndo(msg, async () => { custom = await ctx.save(prima); disegna(); });
+  }
+
+  /* --- pannello: parametri ------------------------------------------------ */
+  function pannelloParametri(ex) {
+    const campi = campiDi(ex);
+    const inputs = {};
+    const box = el('div', { class: 'edit-panel' });
+
+    for (const c of campi) {
+      const s = c.scale || 1;
+      const v = ex.prescription[c.key];
+      const riga = el('div', { class: 'edit-field' }, [el('label', { class: 'label', text: c.label })]);
+      if (c.kind === 'range') {
+        const a = numInput(Math.round((v ? v[0] : c.min) / s), c);
+        const b = numInput(Math.round((v ? v[1] : c.min) / s), c);
+        inputs[c.key] = { a, b, scale: s, kind: 'range' };
+        riga.appendChild(el('div', { class: 'edit-pair' }, [
+          el('span', { class: 'tiny', text: 'da' }), a,
+          el('span', { class: 'tiny', text: 'a' }), b
+        ]));
+        if (c.chips) {
+          riga.appendChild(el('div', { class: 'chips', style: 'margin-top:8px' }, c.chips.map(n =>
+            el('button', {
+              class: 'chip', type: 'button', text: n + ' min',
+              onclick: () => { a.value = String(n); b.value = String(n); }
+            }))));
+        }
+      } else {
+        const a = numInput(v != null ? v : 0, c);
+        inputs[c.key] = { a, scale: s, kind: 'int' };
+        riga.appendChild(a);
+      }
+      box.appendChild(riga);
+    }
+
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-top:10px',
+      text: 'Se metti lo stesso valore in «da» e «a», la durata resta fissa e la progressione automatica si ferma su questo esercizio. È una scelta legittima: da lì in poi decidi tu quando aumentare.' }));
+
+    box.appendChild(el('div', { class: 'btn-row', style: 'margin-top:14px' }, [
+      el('button', { type: 'button', text: 'Annulla', onclick: () => { aperto = null; disegna(); } }),
+      el('button', { type: 'button', class: 'btn-primary', text: 'Salva', onclick: async () => {
+        const params = {};
+        for (const [k, i] of Object.entries(inputs)) {
+          if (i.kind === 'range') {
+            const lo = Number(i.a.value) * i.scale, hi = Number(i.b.value) * i.scale;
+            if (Number.isFinite(lo) && Number.isFinite(hi) && lo > 0) params[k] = [lo, Math.max(lo, hi)];
+          } else {
+            const n = Number(i.a.value) * i.scale;
+            if (Number.isFinite(n) && n >= 0) params[k] = n;
+          }
+        }
+        await applica(setParams(custom, ex.id, params), `${ex.short}: parametri aggiornati.`);
+      } })
+    ]));
+
+    if (custom.params && custom.params[ex.id]) {
+      box.appendChild(el('button', {
+        type: 'button', class: 'btn-ghost btn-block', style: 'margin-top:8px',
+        text: 'Riporta ai valori consigliati',
+        onclick: async () => {
+          await applica(setParams(custom, ex.id, {}), `${ex.short}: tornato ai valori consigliati.`);
+        }
+      }));
+    }
+    return box;
+  }
+
+  /* --- pannello: sostituzione --------------------------------------------- */
+  function pannelloSostituisci(ex, presenti) {
+    let tutti = false;
+    const box = el('div', { class: 'edit-panel' });
+    const lista = el('div');
+
+    function riempi() {
+      clear(lista);
+      const cand = candidatesFor(ex.id, { excludeIds: presenti });
+      const mostrati = tutti ? cand : cand.filter(c => c.level !== 'diverso').slice(0, 8);
+      const finali = mostrati.length ? mostrati : cand.slice(0, 8);
+      for (const c of finali) {
+        const L = LIVELLO[c.level];
+        lista.appendChild(el('button', { class: 'alt-row', type: 'button', onclick: async () => {
+          await applica(replaceExercise(custom, slotId, ex.id, c.id),
+            c.level === 'mantiene' ? `${c.exercise.short} al posto di ${ex.short}.` : c.note);
+        } }, [
+          el('div', { class: 'alt-head' }, [
+            el('span', { class: 'strong', text: c.exercise.name }),
+            el('span', { class: 'pill ' + L.cls, text: L.label })
+          ]),
+          el('div', { class: 'tiny', text: c.note }),
+          el('div', { class: 'tiny', text: prescriptionText(c.exercise) })
+        ]));
+      }
+      if (!tutti) {
+        lista.appendChild(el('button', {
+          type: 'button', class: 'btn-ghost btn-block', style: 'margin-top:10px',
+          text: 'Mostra tutti gli esercizi',
+          onclick: () => { tutti = true; riempi(); }
+        }));
+      }
+    }
+    riempi();
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-bottom:10px',
+      text: 'In cima le scelte più vicine a quello che fai ora. Puoi scegliere qualunque esercizio: quello che cambia te lo dico in una riga, poi decidi tu.' }));
+    box.appendChild(lista);
+    box.appendChild(el('button', { type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Chiudi', onclick: () => { aperto = null; disegna(); } }));
+    return box;
+  }
+
+  /* --- pannello: aggiunta -------------------------------------------------- */
+  function pannelloAggiungi(presenti) {
+    const box = el('div', { class: 'edit-panel' });
+    // ordinati per vicinanza a quello che c'è già nello slot
+    const punteggio = new Map();
+    for (const id of Object.keys(EXERCISES)) {
+      if (presenti.includes(id)) continue;
+      let best = 0;
+      for (const p of presenti) best = Math.max(best, compatibility(p, id).score);
+      punteggio.set(id, best);
+    }
+    const ordinati = [...punteggio.entries()].sort((a, b) => b[1] - a[1]
+      || EXERCISES[a[0]].name.localeCompare(EXERCISES[b[0]].name, 'it'));
+
+    box.appendChild(el('div', { class: 'tiny', style: 'margin-bottom:10px',
+      text: 'Va in fondo alla sessione. Ricorda che allunga la durata prevista.' }));
+    for (const [id] of ordinati.slice(0, 40)) {
+      const ex = EXERCISES[id];
+      box.appendChild(el('button', { class: 'alt-row', type: 'button', onclick: async () => {
+        await applica(addExercise(custom, slotId, id), `${ex.short} aggiunto.`);
+      } }, [
+        el('div', { class: 'alt-head' }, [el('span', { class: 'strong', text: ex.name })]),
+        el('div', { class: 'tiny', text: prescriptionText(ex) })
+      ]));
+    }
+    box.appendChild(el('button', { type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Chiudi', onclick: () => { aperto = null; disegna(); } }));
+    return box;
+  }
+
+  /* --- disegno ------------------------------------------------------------- */
+  function disegna() {
+    clear(root);
+    const slot = ROTATION.find(s => s.id === slotId);
+    const blocks = effectiveBlocks(slotId, custom);
+    const presenti = blocks.map(b => b.exerciseId);
+
+    root.appendChild(el('section', { class: 'card' }, [
+      el('div', { class: 'label', text: 'Il tuo allenamento' }),
+      el('div', { class: 'tiny', style: 'margin:6px 0 12px',
+        text: 'Quello che vedi è il programma consigliato. Da qui puoi cambiare tutto: quello che cambi vale da adesso in avanti, gli allenamenti già fatti restano come li hai fatti.' }),
+      el('div', { class: 'chips' }, ROTATION.map(s => el('button', {
+        class: 'chip', type: 'button', 'aria-pressed': String(s.id === slotId),
+        text: s.id + (isCustomized(custom, s.id) ? ' •' : ''),
+        onclick: () => { slotId = s.id; aperto = null; if (ctx.onSelectSlot) ctx.onSelectSlot(s.id); disegna(); }
+      })))
+    ]));
+
+    const testa = el('section', { class: 'card' }, [
+      el('h2', { style: 'margin:0;font-size:22px', text: `${slot.id} · ${slot.title}` }),
+      el('div', { class: 'tiny', style: 'margin-top:4px',
+        text: `${blocks.length} esercizi${isCustomized(custom, slotId) ? ' · modificato da te' : ' · come consigliato'}` })
+    ]);
+    root.appendChild(testa);
+
+    for (const b of blocks) {
+      const ex = effectiveExercise(b.exerciseId, custom);
+      if (!ex) continue;
+      const badges = [];
+      if (b.replacedFrom) badges.push(['pill-ocra', 'sostituito']);
+      if (b.added) badges.push(['pill-verde', 'aggiunto']);
+      if (ex.customized) badges.push(['pill-ink', 'parametri tuoi']);
+
+      const card = el('section', { class: 'card ex-edit' }, [
+        el('div', { class: 'alt-head' }, [
+          el('span', { class: 'strong', text: ex.name }),
+          ...badges.map(([cls, t]) => el('span', { class: 'pill ' + cls, text: t }))
+        ]),
+        el('div', { class: 'tiny', style: 'margin-top:4px', text: prescriptionText(ex) }),
+        b.replacedFrom ? el('div', { class: 'tiny', style: 'margin-top:3px',
+          text: `al posto di ${EXERCISES[b.replacedFrom] ? EXERCISES[b.replacedFrom].short : b.replacedFrom}` }) : null,
+        el('div', { class: 'edit-actions' }, [
+          el('button', { type: 'button', text: 'Modifica',
+            'aria-expanded': String(!!(aperto && aperto.id === ex.id && aperto.tipo === 'params')),
+            onclick: () => { aperto = (aperto && aperto.id === ex.id && aperto.tipo === 'params') ? null : { id: ex.id, tipo: 'params' }; disegna(); } }),
+          el('button', { type: 'button', text: 'Sostituisci',
+            onclick: () => { aperto = (aperto && aperto.id === ex.id && aperto.tipo === 'sostituisci') ? null : { id: ex.id, tipo: 'sostituisci' }; disegna(); } }),
+          el('button', { type: 'button', class: 'btn-ghost', text: 'Rimuovi', onclick: async () => {
+            await applica(removeExercise(custom, slotId, ex.id), `${ex.short} tolto da ${slot.id}.`);
+          } })
+        ])
+      ]);
+      if (aperto && aperto.id === ex.id && aperto.tipo === 'params') card.appendChild(pannelloParametri(ex));
+      if (aperto && aperto.id === ex.id && aperto.tipo === 'sostituisci') card.appendChild(pannelloSostituisci(ex, presenti));
+      root.appendChild(card);
+    }
+
+    const aggiungi = el('section', { class: 'card' }, [
+      el('button', { type: 'button', class: 'btn-block', text: '+ Aggiungi un esercizio',
+        onclick: () => { aperto = (aperto && aperto.tipo === 'aggiungi') ? null : { tipo: 'aggiungi' }; disegna(); } })
+    ]);
+    if (aperto && aperto.tipo === 'aggiungi') aggiungi.appendChild(pannelloAggiungi(presenti));
+    root.appendChild(aggiungi);
+
+    /* ripristini */
+    const cambi = describeChanges(custom);
+    const rip = el('section', { class: 'card' }, [el('div', { class: 'label', text: 'Tornare indietro' })]);
+    if (isCustomized(custom, slotId)) {
+      rip.appendChild(el('button', {
+        type: 'button', class: 'btn-block', style: 'margin-top:10px',
+        text: `Ripristina ${slot.id} come consigliato`,
+        onclick: async () => {
+          await applica(resetSlot(custom, slotId), `${slot.id} tornato al programma consigliato.`);
+        }
+      }));
+    }
+    if (cambi.length) {
+      rip.appendChild(el('div', { class: 'tiny', style: 'margin-top:12px',
+        text: `Modifiche attive in tutto il programma: ${cambi.length}.` }));
+      rip.appendChild(el('ul', { class: 'cues' }, cambi.slice(0, 12).map(c =>
+        el('li', { text: `${c.slotId ? c.slotId + ' · ' : ''}${c.tipo}: ${c.testo}` }))));
+      rip.appendChild(el('button', {
+        type: 'button', class: 'btn-danger btn-block', style: 'margin-top:12px',
+        text: 'Ripristina TUTTO l\'allenamento originale',
+        onclick: async () => {
+          const ok = await confirmDialog({
+            title: 'Ripristinare tutto?',
+            body: [`Perdi ${cambi.length} modifiche e torni al programma consigliato.`,
+              'Gli allenamenti già registrati non vengono toccati: restano esattamente come li hai fatti.'],
+            confirmText: 'Ripristina', danger: true
+          });
+          if (!ok) return;
+          await applica(resetAll(), 'Tornato al programma consigliato.');
+        }
+      }));
+    } else {
+      rip.appendChild(el('div', { class: 'tiny', style: 'margin-top:8px',
+        text: 'Non hai ancora cambiato niente: stai seguendo il programma consigliato.' }));
+    }
+    root.appendChild(rip);
+
+    root.appendChild(el('button', {
+      type: 'button', class: 'btn-block', style: 'margin-top:12px',
+      text: 'Torna a Oggi', onclick: () => ctx.onBack && ctx.onBack()
+    }));
+  }
+
+  disegna();
+  return root;
+}
+
+return { clear, confirmDialog, el, fmt, formatDate, lastText, measureHistory, prescriptionText, relDays, renderCalf, renderCustomize, renderDiscobolo, renderGrip, renderHome, renderMeasures, renderReadiness, renderSession, setRow, sparkline, targetText, testCard, toast, toastUndo, trendBadge, updateSessionProgress };
 })();
 
 /* ===== app.js ===== */
@@ -3678,6 +5085,7 @@ const E = __M_training_engine;
 const A = __M_analytics;
 const UI = __M_ui;
 const IO = __M_export_import;
+const C = __M_customization;
 const APP_VERSION = IO.APP_VERSION;
 
 /* --- stato ----------------------------------------------------------------- */
@@ -3691,6 +5099,8 @@ const state = {
   active: null,            // { session, plan, entries:Map, index }
   busy: false,             // impedisce doppio avvio / doppia chiusura di sessione
   wantsReload: false,      // ricarica SOLO se l'utente ha chiesto l'aggiornamento
+  custom: C.emptyCustom(),  // le tue modifiche al programma; vuote = programma consigliato
+  editSlotId: null,         // quale slot stai modificando
   restTimerId: null, restEndsAt: 0, restRemaining: 0,
   wakeLock: null,
   storageWarning: null
@@ -3710,6 +5120,9 @@ async function loadAll() {
   state.profile = await db.getMeta('profile', null);
   state.rotationIndex = Number(await db.getMeta('rotationIndex', 0)) || 0;
   state.lastFlags = (await db.getMeta('lastFlags', [])) || [];
+  // normalizeCustom regge un backup vecchio, uno manomesso o un esercizio
+  // sparito dal catalogo: nel dubbio si torna al programma consigliato.
+  state.custom = C.normalizeCustom(await db.getMeta('customizations', null));
   state.ready = true;
 }
 
@@ -3753,7 +5166,18 @@ async function recoverOrphanSessions() {
 
 /* --- routing --------------------------------------------------------------- */
 
-const ROUTES = ['#/', '#/polpacci', '#/presa', '#/misure', '#/dati', '#/discobolo', '#/sessione', '#/checkin', '#/onboarding'];
+/**
+ * Salva le personalizzazioni. Scrive PRIMA sul database e solo dopo aggiorna la
+ * memoria: se la scrittura fallisce, quello che vedi resta quello che c'e'
+ * davvero salvato, e non una modifica che al riavvio sarebbe sparita.
+ */
+async function saveCustom(next) {
+  await db.setMeta('customizations', next);
+  state.custom = next;
+  return next;
+}
+
+const ROUTES = ['#/', '#/polpacci', '#/presa', '#/misure', '#/dati', '#/discobolo', '#/sessione', '#/checkin', '#/onboarding', '#/modifica'];
 
 function currentRoute() {
   const h = location.hash || '#/';
@@ -3779,8 +5203,9 @@ function render() {
   window.scrollTo(0, 0);   // #view non ha overflow: scrollTop qui non farebbe nulla
 
   switch (route) {
-    case '#/polpacci':  view.appendChild(UI.renderCalf(A.calfSummary(state.sets, state.measurements, state.tests))); break;
-    case '#/presa':     view.appendChild(UI.renderGrip(A.gripSummary(state.sets, state.measurements, state.tests))); break;
+    case '#/polpacci':  view.appendChild(UI.renderCalf(A.calfSummary(state.sets, state.measurements, state.tests, new Date(), state.custom))); break;
+    case '#/presa':     view.appendChild(UI.renderGrip(A.gripSummary(state.sets, state.measurements, state.tests, new Date(), state.custom))); break;
+    case '#/modifica':  view.appendChild(viewCustomize()); break;
     case '#/misure':    view.appendChild(viewMeasures()); break;
     case '#/dati':      view.appendChild(viewData()); break;
     case '#/discobolo': view.appendChild(UI.renderDiscobolo({
@@ -3794,7 +5219,7 @@ function render() {
 }
 
 function syncTabs(route) {
-  const map = { '#/': '#/', '#/sessione': '#/', '#/checkin': '#/' };
+  const map = { '#/': '#/', '#/sessione': '#/', '#/checkin': '#/', '#/modifica': '#/' };
   const active = map[route] || route;
   document.querySelectorAll('nav.tabs a').forEach(a => {
     if (a.getAttribute('href') === active) a.setAttribute('aria-current', 'page');
@@ -3811,17 +5236,33 @@ function setHeaderSub(route) {
 /* --- HOME ------------------------------------------------------------------ */
 
 function viewHome() {
-  const plan = E.buildSession(state.rotationIndex, state.sets);
+  const plan = E.buildSession(state.rotationIndex, state.sets, { custom: state.custom });
   return UI.renderHome({
     plan,
-    calf: A.calfSummary(state.sets, state.measurements, state.tests),
-    grip: A.gripSummary(state.sets, state.measurements, state.tests),
+    calf: A.calfSummary(state.sets, state.measurements, state.tests, new Date(), state.custom),
+    grip: A.gripSummary(state.sets, state.measurements, state.tests, new Date(), state.custom),
     cons: A.consistency(state.sessions),
     test: E.testStatus(state.sessions, state.tests),
     storageWarning: state.storageWarning,
     resuming: !!state.active,
     onStart: () => go(state.active ? '#/sessione' : '#/checkin'),
     onGoto: go
+  });
+}
+
+/* --- MODIFICA ALLENAMENTO --------------------------------------------------
+   Il programma di program.js resta il consiglio. Qui si costruisce quello che
+   fai davvero. Lo storico non viene toccato: le personalizzazioni valgono
+   dalla prossima sessione in poi.
+   -------------------------------------------------------------------------- */
+
+function viewCustomize() {
+  return UI.renderCustomize({
+    custom: state.custom,
+    slotId: state.editSlotId || E.slotByIndex(state.rotationIndex).id,
+    onSelectSlot: (id) => { state.editSlotId = id; },
+    save: saveCustom,
+    onBack: () => go('#/')
   });
 }
 
@@ -3844,7 +5285,7 @@ async function startSession(readiness, flags) {
   state.busy = true;
   try {
   const plan = E.buildSession(state.rotationIndex, state.sets, {
-    readiness, flagsNow: flags, flagsPrev: state.lastFlags
+    readiness, flagsNow: flags, flagsPrev: state.lastFlags, custom: state.custom
   });
   const session = {
     id: db.uid('sess'), slotId: plan.slot.id, slotTitle: plan.slot.title,
@@ -4512,7 +5953,8 @@ return {  };
    il sorgente su GitHub. Non e' usato dall'interfaccia. */
 window.DISCOBOLO = {
   program: __M_program, db: __M_db, engine: __M_training_engine,
-  analytics: __M_analytics, io: __M_export_import, ui: __M_ui
+  analytics: __M_analytics, io: __M_export_import, ui: __M_ui,
+  custom: __M_customization
 };
 })();
 </script>
